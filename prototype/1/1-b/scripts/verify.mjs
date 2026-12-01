@@ -1,7 +1,6 @@
 // Verification of the game rules over many random levels.
-// build: npx esbuild src/game/model.ts --bundle --format=esm --outfile=/tmp/model.mjs
-// run:   node scripts/verify.mjs
-import * as M from "/tmp/model.mjs";
+// run:   node scripts/verify.mjs [seeds]
+import M from "../src/game/model.js";
 
 const { CFG } = M;
 const q = (arr, f) => [...arr].sort((x, y) => x - y)[Math.min(arr.length - 1, Math.floor(arr.length * f))];

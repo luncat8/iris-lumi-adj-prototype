@@ -1,12 +1,158 @@
 <!doctype html>
 <html lang="ru">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Настройка кривой — прототип</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<head>
+<!-- owns: page shell and script load order. edit for: load order, static markup.
+file map:
+main.js — owns state, wiring, boot. app.js — owns actions + render order.
+game/: rng — rng/snap · model — curve math · generator — puzzles+checks.
+components/: chart — svg+hit-test · slider-grid — grid build/update · vslider — widget ·
+  num-field — widget · influence-strips — svgs · aside — right column · help — modal.
+-->
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Настройка кривой — прототип</title>
+	<link rel="stylesheet" href="style.css">
+</head>
+<body>
+	<header class="hdr">
+		<div class="brand">
+			<h1>Настройка кривой</h1>
+			<p class="dim tnum">прототип · seed <span id="seed">0</span></p>
+		</div>
+		<div class="hdr-actions">
+			<span class="tnum">Ходов: <b id="moves">0</b></span>
+			<button id="btn-reset" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.64-6.36"/><path d="M3 3v6h6"/></svg>Сбросить</button>
+			<button id="btn-solution" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Показать решение</button>
+			<button id="btn-new" class="primary" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>Новая случайная</button>
+			<button id="btn-help" class="icon" type="button" aria-label="Правила"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><path d="M12 17h.01"/></svg></button>
+		</div>
+	</header>
+
+	<main class="layout">
+		<section class="col-main">
+			<div class="card card-rel">
+				<div class="card-head">
+					<span class="card-title">Кривые</span>
+					<label class="tog"><input type="checkbox" id="tog-initial" checked><span class="sw dashed" style="--c:#9ca3af"></span>начальная</label>
+					<label class="tog"><input type="checkbox" id="tog-target" checked><span class="sw" style="--c:#111827"></span>целевая</label>
+					<label class="tog"><input type="checkbox" id="tog-result" checked><span class="sw" style="--c:#475569"></span>результат</label>
+					<span class="hint">клик — выбрать точку · A — выровнять 1й · [ ] — соседняя точка</span>
+				</div>
+				<div id="chart"></div>
+				<div id="win" class="win" hidden></div>
+			</div>
+
+			<div class="card">
+				<div class="card-head">
+					<span class="card-title">Настройки по точкам</span>
+					<span class="lg"><i class="dot" style="background:#e07a1f"></i>1я · Импульс</span>
+					<span class="lg"><i class="dot" style="background:#3b6fb6"></i>2я · Волна</span>
+					<span class="lg"><i class="dot" style="background:#c2417a"></i>3я · Стабилизатор</span>
+					<span class="hint">перетаскивание · стрелки — точно · двойной клик — сброс</span>
+				</div>
+				<div id="grid" class="grid"></div>
+			</div>
+
+			<div class="card">
+				<div class="card-head">
+					<span class="card-title">Вклад настроек</span>
+					<label class="tog"><input type="checkbox" id="tog-influences" checked>показывать</label>
+					<span class="hint">сдвиг от начальной · серый пунктир — требуемый сдвиг (цель − начальная)</span>
+				</div>
+				<div id="strips"></div>
+			</div>
+		</section>
+
+		<aside class="col-side">
+			<div class="card">
+				<div class="card-head">
+					<span class="card-title">Совпадение</span>
+					<span class="score tnum"><b id="match-count">0</b><span class="dim"> / 12</span></span>
+				</div>
+				<div id="match-strip" class="strip"></div>
+				<p class="note">Δ = цель − результат. Зелёный — совпало (|Δ| ≤ 0.15), красный — большое отклонение. 1я — толчок, 2я — дальняя волна, 3я удерживает достигнутое. Подробно — кнопка «?».</p>
+			</div>
+
+			<div class="card">
+				<div class="card-head">
+					<span class="card-title">Точка x = <span id="point-x">0</span></span>
+					<button id="btn-zero" class="link" type="button">обнулить точку</button>
+				</div>
+				<div class="rows">
+					<div class="row"><span class="dim">Начальная</span><b id="pt-initial" class="tnum">0</b></div>
+					<div class="row"><span class="dim">Целевая</span><b id="pt-target" class="tnum">0</b></div>
+					<div class="row"><span class="dim">Результат</span><b id="pt-result" class="tnum">0</b></div>
+					<div class="row"><span class="dim">Δ</span><b id="pt-delta" class="tnum strong">0</b></div>
+				</div>
+				<div class="align">
+					<button id="btn-align" class="primary" type="button">Выровнять 1й <kbd>A</kbd></button>
+					<span id="align-hint" class="dim tnum"></span>
+				</div>
+				<div id="align-warn" class="warn" hidden></div>
+				<div id="fields" class="fields"></div>
+				<div class="rows top-line">
+					<div class="row"><span class="dim">Требуемый сдвиг</span><b id="req-shift" class="tnum strong">0</b></div>
+					<div class="row"><span class="dim lg"><i class="dot" style="background:#e07a1f"></i>1я · Импульс</span><b id="req-v1" class="tnum">0</b></div>
+					<div class="row"><span class="dim lg"><i class="dot" style="background:#3b6fb6"></i>2я · Волна</span><b id="req-v2" class="tnum">0</b></div>
+					<div class="row"><span class="dim lg"><i class="dot" style="background:#c2417a"></i>3я · Стабилизатор</span><b id="req-s" class="tnum">0</b></div>
+				</div>
+			</div>
+
+			<div class="card">
+				<div class="card-title">Проверка головоломки</div>
+				<p class="note">Можно ли совпасть без 3й настройки? При заданных 2й/3й значения 1й подбираются однозначно.</p>
+				<p class="note">Почему 3я необходима: к x=2 1я дотягивается до ≈16.7, 1я+2я — до ≈19, а 1я+3я (толчок + удержание) — до 27. Цель в первых точках уходит на 21–27, поэтому генератор строит «убегающую» цель.</p>
+				<div id="checks"></div>
+				<div id="checks-solution" class="note tnum top-line"></div>
+				<div id="checks-degraded" class="warn" hidden></div>
+			</div>
+		</aside>
+	</main>
+
+	<div id="help" class="modal" hidden>
+		<div class="modal-box">
+			<div class="modal-head">
+				<div>
+					<h2>Как это работает</h2>
+					<p class="dim">прототип · три типа настройки · всё действует только в будущее</p>
+				</div>
+				<button id="btn-help-x" class="link" type="button" aria-label="Закрыть"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+			</div>
+			<p class="lead">Цель — привести <b>текущую</b> кривую к <b>целевой</b> во всех 12 точках (|Δ| ≤ 0.15). Начальная кривая — случайная; целевая построена из случайных значений трёх настроек, поэтому достижима точно. Слайдеры стоят под точками; каждая настройка распространяется только вперёд.</p>
+			<div class="rules">
+				<div class="rule"><i class="dot big" style="background:#e07a1f"></i><div><div class="rule-t">1я · Импульс <span class="dim tnum">(-9…+9)</span></div><p>В своей точке сдвигает кривую на полное значение сразу (на графике — оранжевая стрелка). За 3 шага спадает примерно в 10 раз, после остаётся постоянный хвост 10% значения — навсегда. Сильна «здесь и сейчас», но далеко не дотягивается.</p></div></div>
+				<div class="rule"><i class="dot big" style="background:#3b6fb6"></i><div><div class="rule-t">2я · Волна <span class="dim tnum">(-3…+3)</span></div><p>В своей точке эффекта нет. Со следующей появляется растущий тренд (0.05·d) и колебания с растущей амплитудой — действует далеко и сильно, но «качает» кривую всё сильнее. Выравнивает текущий оптимум ценой расхождения после.</p></div></div>
+				<div class="rule"><i class="dot big" style="background:#c2417a"></i><div><div class="rule-t">3я · Стабилизатор <span class="dim tnum">(0…1)</span></div><p>Со следующей точки фиксирует накопленный сдвиг: всё настроенное раньше продолжает действовать постоянным уровнем, затухания и колебания прекращаются. Значение — доля фиксации (1 = полностью). Гасит биения и удерживает достигнутое.</p></div></div>
+			</div>
+			<div class="panel-box">
+				<div class="panel-t">Управление</div>
+				<ul>
+					<li><b>A</b> — выровнять выбранную точку 1й (если не хватает диапазона, игра подскажет), <b>[</b> / <b>]</b> — предыдущая / следующая точка.</li>
+					<li>Слайдер — перетаскивание; стрелки — точный шаг, Home/End — пределы, двойной клик — сброс в 0.</li>
+					<li>Клик по точке или колонке выбирает её; в панели справа можно ввести точное значение.</li>
+				</ul>
+			</div>
+			<div class="panel-box">
+				<div class="panel-t">Вклад настроек</div>
+				Внизу — вклад каждой настройки (сдвиг относительно начальной кривой); серый пунктир — требуемый суммарный сдвиг (цель − начальная). Когда три вклада в сумме дают серую линию, кривые совпадают. «Проверка» справа показывает, можно ли совпасть без 3й настройки.
+			</div>
+			<div class="modal-foot">
+				<button id="btn-help-close" class="primary" type="button">Понятно</button>
+			</div>
+		</div>
+	</div>
+
+	<script src="src/game/rng.js"></script>
+	<script src="src/game/model.js"></script>
+	<script src="src/game/generator.js"></script>
+	<script src="src/components/vslider.js"></script>
+	<script src="src/components/num-field.js"></script>
+	<script src="src/components/chart.js"></script>
+	<script src="src/components/slider-grid.js"></script>
+	<script src="src/components/influence-strips.js"></script>
+	<script src="src/components/aside.js"></script>
+	<script src="src/components/help.js"></script>
+	<script src="src/app.js"></script>
+	<script src="src/main.js"></script>
+</body>
 </html>

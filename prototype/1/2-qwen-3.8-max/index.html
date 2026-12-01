@@ -1,12 +1,97 @@
 <!doctype html>
 <html lang="ru">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Калибровка кривой · прототип</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<head>
+<!-- owns: page shell and script load order. edit for: load order, static markup.
+file map:
+main.js — owns state, wiring, boot. app.js — owns actions + render order.
+game/game.js — curve math, metrics, autoFit, generation.
+components/: chart — main svg · overview — full-curve strip · sliders — window columns.
+-->
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Калибровка кривой · прототип</title>
+	<link rel="stylesheet" href="style.css">
+</head>
+<body>
+	<div class="wrap">
+		<header>
+			<div>
+				<h1>Калибровка кривой <span class="dim">· прототип</span></h1>
+				<p class="sub">
+					Совмести <b class="t-target">цель</b> и <b class="t-res">результат</b>.
+					Каждая настройка действует только в будущее. Допуск ±0.25.
+				</p>
+			</div>
+			<div class="statusbox">
+				<span id="st-badge" class="badge bad">НЕ РЕШЕНО</span>
+				<div class="stat">
+					макс |Δ| <b id="st-max" class="mono">0.000</b>
+					&nbsp;· rms <b id="st-rms" class="mono">0.000</b>
+					&nbsp;· в допуске <b id="st-intol" class="mono">0/40</b>
+				</div>
+			</div>
+		</header>
+
+		<div class="toolbar">
+			<button id="btn-new" class="btn acc">⟳ новая кривая</button>
+			<button id="btn-sol" class="btn">показать решение</button>
+			<button id="btn-reset" class="btn">сброс</button>
+			<span class="sep"></span>
+			<span class="lbl">автоподбор:</span>
+			<button id="btn-fit1" class="btn c1">только 1st</button>
+			<button id="btn-fit2" class="btn c2">только 2nd</button>
+			<button id="btn-fit3" class="btn c3">только 3rd</button>
+			<span class="sep"></span>
+			<button id="btn-prev" class="btn">◀</button>
+			<span id="pos" class="pos mono">x 0…12 / 39</span>
+			<button id="btn-next" class="btn">▶</button>
+			<button id="btn-firsterr" class="btn">к первой ошибке →</button>
+		</div>
+
+		<div class="card">
+			<div id="chart"></div>
+			<div class="legendrow">
+				<span class="lg"><i style="background:#e8edf5"></i> цель</span>
+				<span class="lg"><i class="sw-res"></i> результат (цвет = ошибка)</span>
+				<label class="lg tog"><input type="checkbox" id="tog-i1" checked><i style="background:#45c6f5"></i> влияние 1st</label>
+				<label class="lg tog"><input type="checkbox" id="tog-i2" checked><i style="background:#f5a742"></i> влияние 2nd</label>
+				<label class="lg tog"><input type="checkbox" id="tog-i3" checked><i style="background:#c792f5"></i> влияние 3rd</label>
+				<span id="inspector" class="inspector mono" hidden></span>
+			</div>
+		</div>
+
+		<div class="card">
+			<div id="sliders" class="sliders"></div>
+		</div>
+
+		<div class="card">
+			<div id="overview"></div>
+			<div class="hint">клик по обзору — переместить окно · ←/→ — листать</div>
+		</div>
+
+		<details class="card details">
+			<summary>самопроверка баланса + формулы</summary>
+			<p class="dim">
+				Жадный автоподбор каждой комбинацией типов. Если где-то кроме полного решения стоит ✓ —
+				загадка перегенерируется, так что вживую ты всегда видишь ✗ (кнопки «автоподбор» выше делают то же самое).
+			</p>
+			<table class="tests mono">
+				<tbody id="tests"></tbody>
+			</table>
+			<ul class="formulas mono dim">
+				<li><b class="t-c1">1st</b> (целое −3…+3, со своей точки): K₁(d) = 10^(−d/3) — спад ×10 за 3 шага</li>
+				<li><b class="t-c2">2nd</b> (−3…+3, с x≥5, со следующей точки): 0.5·d + 0.1·d·cos(0.9d)·env — наклон + расходящиеся биения</li>
+				<li><b class="t-c3">3rd</b> (0…0.8, с x≥9): гасит биения (env ×= 1−a3) и постоянно сглаживает: F = β·F′ + (1−β)·raw, β = 0.55·a3</li>
+				<li>цель = base(<span id="tests-base">0</span>) + случайные валидные параметры → решение существует по построению</li>
+			</ul>
+		</details>
+	</div>
+
+	<script src="src/game/game.js"></script>
+	<script src="src/components/chart.js"></script>
+	<script src="src/components/overview.js"></script>
+	<script src="src/components/sliders.js"></script>
+	<script src="src/app.js"></script>
+	<script src="src/main.js"></script>
+</body>
 </html>

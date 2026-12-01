@@ -1,12 +1,118 @@
 <!doctype html>
 <html lang="ru">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Подгонка кривой · прототип</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<head>
+<!-- owns: page shell and script load order. edit for: load order, static markup.
+file map:
+main.js — owns state, wiring, boot. app.js — owns actions + render order.
+game/model.js — pure math: CFG, simulate, proofs, generation, fitting.
+components/: chart — svg + colors + dx · slider-row — slider row build/update · vslider — widget.
+-->
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Подгонка кривой · прототип</title>
+	<link rel="stylesheet" href="style.css">
+</head>
+<body>
+	<main>
+		<h1>Подгонка кривой · прототип</h1>
+		<p class="muted lead">
+			Сдвигайте слайдеры под точками, чтобы цветная линия легла на чёрную. Каждая настройка меняет только то, что
+			правее её точки. Значения целые: стрелки ↑↓ двигают на 1, двойной клик или «0» сбрасывает.
+		</p>
+
+		<div class="toolbar">
+			<button id="btn-new" class="primary">Новая случайная</button>
+			<button id="btn-reset">Сброс</button>
+			<button id="btn-sol" aria-pressed="false">Показать решение</button>
+			<button id="btn-apply" hidden>Применить решение</button>
+			<button id="btn-check">Проверка</button>
+			<span class="sep"></span>
+			<label class="lbl-row"><span class="muted">Этап</span>
+				<select id="sel-stage">
+					<option value="1">только ①</option>
+					<option value="2">① + ②</option>
+					<option value="3">① + ② + ③</option>
+				</select>
+			</label>
+			<label class="lbl-row"><span class="muted">Цель</span>
+				<select id="sel-mode">
+					<option value="curve">кривая</option>
+					<option value="line">прямая</option>
+				</select>
+			</label>
+			<label class="lbl-row"><span class="muted">Точек</span>
+				<select id="sel-k">
+					<option>8</option>
+					<option>12</option>
+					<option>16</option>
+					<option>24</option>
+				</select>
+			</label>
+			<label class="lbl-row"><span class="muted">seed</span>
+				<input type="number" id="in-seed" class="num seed-in">
+			</label>
+		</div>
+
+		<div class="stats-row">
+			<div class="stats num" aria-live="polite">
+				<span>max|Δ| <b id="st-max">0.00</b></span>
+				<span>RMS <b id="st-rms">0.00</b></span>
+				<span>точек совпало <b id="st-ok">0/0</b></span>
+				<span id="st-win" class="badge">цель: max|Δ| &lt; 0.05</span>
+			</div>
+			<div class="legend">
+				<span class="lg"><i style="background:#16181d"></i> цель</span>
+				<label class="lg tog"><input type="checkbox" id="vis-base" checked style="accent-color:#8f8e87"><span style="color:#8f8e87">исходная</span></label>
+				<label class="lg tog"><input type="checkbox" id="vis-e1" checked style="accent-color:#2563eb"><span style="color:#2563eb">вклад ①</span></label>
+				<label class="lg tog"><input type="checkbox" id="vis-e2" checked style="accent-color:#c026d3"><span style="color:#c026d3">вклад ② без фильтра</span></label>
+				<label class="lg tog"><input type="checkbox" id="vis-e3" checked style="accent-color:#0891b2"><span style="color:#0891b2">поправка ③</span></label>
+				<label class="lg tog"><input type="checkbox" id="vis-d" checked style="accent-color:hsl(29,85%,43%)"><span style="color:hsl(29,85%,43%)">Δ</span></label>
+				<span class="num delta-scale" id="delta-scale" title="Цвет результата = расстояние до цели"></span>
+			</div>
+		</div>
+
+		<div class="panel chart-box" id="chart-box">
+			<div id="chart"></div>
+			<div class="slider-row" id="sliders"></div>
+		</div>
+
+		<section class="panel check-panel" id="check-panel" hidden></section>
+
+		<details class="formulas">
+			<summary>Формулы</summary>
+			<div class="formulas-body">
+				<p class="muted">
+					x дискретный, точки настройки стоят через каждые 6 шагов. d — число шагов от точки настройки, влияние
+					есть только при d ≥ 0. Результат = исходная кривая + сумма вкладов всех точек.
+				</p>
+				<p>
+					<b style="color:#2563eb">① импульс</b>, a от −9 до +9, действует с самой точки:
+					<span class="num">a · (0.1 + 0.9 · 0.2^d)</span>. По шагам: 1 → 0.28 → 0.14 → 0.11 → … → 0.1. Сильный
+					толчок гаснет за 3 шага, но 0.1·a остаётся навсегда и копится от точки к точке.
+				</p>
+				<p>
+					<b style="color:#c026d3">② дальнее действие</b>, b от −9 до +9, действует со следующего шага:
+					<span class="num">0.05·b·d + 0.02·b·|b| · 1.04^d · sin(2πd / 7.4)</span>. Наклон плюс волна, которая сама
+					растёт. Волна пропорциональна b², поэтому сильный сдвиг чинит ближайший участок и раскачивает всё дальше.
+				</p>
+				<p>
+					<b style="color:#0891b2">③ фильтр</b>, c от 0 до 9, действует в самой точке: волна, пришедшая из
+					прошлого, умножается на <span class="num">(1 − c/10)</span>. Наклон и постоянные сдвиги проходят как
+					есть, собственная волна точки не фильтруется. Дальше уходит только сглаженная линия.
+				</p>
+				<p class="muted">
+					Цель — это та же исходная кривая с эффектом случайного набора a, b, c, поэтому она точно достижима. Уровень
+					принимается, только если перебор доказал, что без ③ (и без ②) он не проходится.
+				</p>
+			</div>
+		</details>
+	</main>
+
+	<script src="src/game/model.js"></script>
+	<script src="src/components/chart.js"></script>
+	<script src="src/components/vslider.js"></script>
+	<script src="src/components/slider-row.js"></script>
+	<script src="src/app.js"></script>
+	<script src="src/main.js"></script>
+</body>
 </html>
