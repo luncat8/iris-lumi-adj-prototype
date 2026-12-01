@@ -1,0 +1,105 @@
+html js prototype, minimal css
+
+curves are very long, no need to draw full length but note this is not like fit sine waves - this will not work.
+we dont interesting what is between points, so just connect them
+
+
+initial random curve (or flat)
+
+target curve - calculate a realistically achievable result by setting random adj values.
+button for a new random one and button to show solution.
+
+current curve. color coded difference from optimum
+
+there are multiple points on x to make adjusting.
+
+### example:
+
+current y=-1
+target y=x
+
+in x=0 we can make adjustment +1 (1st-adjustment) and curves match in x=0
+in x=1 we see difference and can use 3rd to smooth somehow, etc.
+
+this is dumb example, do not need to implement it. think good.
+
+
+
+###
+
+Player needs to match them, using 3 types of adjusting:
+
+Each change applies only to the future. The effect of a point starts from that point or 1 point later.
+
+3 types of adjustment. Each is one or more sliders.
+
+For convenience, sliders under the points. Also possible: move 3 curves related to adjustments, with the same restrictions as sliders.
+
+### 1st-adjustment, x first 0..3 points
+integer Range -3 to +3
+highlighted range of points (game levels, e.g. the first 0..3) that can be solved without 2nd and 3rd (later ones are hard or impossible)
+
+, falls 10x in 3 steps, then some constant level like 0.1*value (asymptotically reached) added by each adj point.
+This means every function starts with current x as 0 of coordinate system.
+
+Available from the start. It has a strong effect but decays quickly, because the other adjustment types that smooth the function are not yet available.
+
+This can be imagined as adding cos waves that decay quickly, or a more interesting formula with series and a coefficient for each step.
+
+### 2nd adj, long-range effect.
+
+I suggest x range 5 (should use to solve)...9 (last can solve without 3rd adj)
+
+For example: determines slope. += dx*0.5. Balance it so that without it, at step 4 or 5, the level can't be solved using only 1st.
+
+For this, the start must be at the previous point. But since the value there is 0, this rule isn't broken.
+
+The effect of the 2nd adjustment should be constant or even growing, as if self-oscillations occur, which can be damped by the 3rd adjustment.
+
+Is the effect constant? Maybe the formula is not monotonic, but wave-like or diverging math series. So a strong deviation, although it lets you level the current optimum, gives a strong divergence afterwards, which keeps growing.
+
+### 3rd, I suggest it for x range 9....
+
+Defines a function that affects the line. For example, it smooths the line formed by the sum of all previous values up to this point. So only the smoothed line goes into the future.
+
+These allow reducing the deviation from optimum to zero at every point where it is available,
+and damping the self-amplifying beats of manual adjustment, standing waves, etc.
+Maybe it acts as a filter, smoothing and approaching the optimum.
+
+
+##
+
+For us, these are just arguments in formulas that affect the result curve differently.
+For visual debugging and understanding, draw the result curve, all 3 effects, and the optimal curve.
+
+Open question: should the result or initial be a curve or a straight line? Not very important. We can try both.
+
+
+If anything is unclear or you have suggestions, ask. Don't guess "what the user meant."
+
+
+Make a simple version first. Later you can make different functions or their sum.
+
+## Check
+
+- Verify that the game can't be solved by moving only the 1st-adjustment.
+
+For example, 1st adds a constant term that starts acting from the next point, or something else that works.
+
+- Verify that the game can't be easily solved by moving only two types: 1st and 2nd, 1st and 3rd, 2nd and 3rd.
+
+add helper button at automatic adjust [all 1st] [all 2nd] [all 3rd] so i can press and see that game cant be solved in only one type
+
+## Open questions
+
+During the game, the player moves sequentially from point 1 to the last (we won't implement this in the prototype to make testing easier). But the player dislikes going back many x points to readjust values.
+It's best to make it so that if they solved the current point, they never need to go back more than 1 point.
+
+Possible workaround: make it impossible to solve the current point with 0 loss if something went wrong before. It should be fixable in a few steps, but not in 1.
+
+## ideas
+
+- we can build it as a game around range: with only 1st adj, the user just can't reach Y range needed to solve high-level x points
+- we can make it a precision challenge: 1st Y is too rough, and high-level x points need finer Y adjustment, which only 2nd or 3rd adj provide
+- some more complicated concept with multiple lines or N-dimension or colors
+
