@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Curve tuning prototype</title>
+<style>
+body{font-family:monospace;font-size:12px;margin:10px;background:#fafafa}
+#wrap{width:max-content}
+canvas{background:#fff;border:1px solid #ccc;display:block}
+.row{display:flex;align-items:center}
+.lbl{width:60px;flex:none}
+.cell{width:50px;flex:none;text-align:center}
+.cell input[type=range]{writing-mode:vertical-lr;direction:rtl;height:70px;width:18px}
+.cell.off{opacity:.15;pointer-events:none}
+.easy{background:#e6f7e6}
+button{margin:2px}
+.legend span{margin-right:12px}
+</style></head><body>
+<div id="wrap">
+<div>
+<button onclick="newTarget()">New random target</button>
+<button onclick="showSolution()">Show solution</button>
+<button onclick="resetCur()">Reset to random start</button>
+| auto-fit only: <button onclick="auto([1])">[all 1st]</button><button onclick="auto([2])">[all 2nd]</button><button onclick="auto([3])">[all 3rd]</button>
+<button onclick="auto([1,2])">[1+2]</button><button onclick="auto([1,3])">[1+3]</button><button onclick="auto([2,3])">[2+3]</button><button onclick="auto([1,2,3])">[1+2+3]</button>
+</div>
+<div class="legend"><span style="color:#000">■ target</span><span style="color:#06c">■ current</span><span style="color:#c80">■ 1st contrib</span><span style="color:#a0a">■ 2nd (oscillation, undamped)</span><span style="color:#0a8">■ 3rd effect (damping delta)</span> dots: green |e|&lt;0.1, yellow &lt;0.5, red</div>
+<div id="info"></div>
+<canvas id="cv" width="860" height="380"></canvas>
+<div id="sliders"></div>
+<pre id="notes">
+Model (each point k is a local origin; effects only go forward):
+ 1st  a_k ∈ {-3..3}: impulse a*K1(d), K1(d)=10^(-d/3) for d≤3 (falls 10x in 3 steps), then 0.1 forever.
+ 2nd  b_k (from point 4): velocity kick into an oscillator that is slightly self-exciting (grows ~10%/step).
+      Strong kick fixes current point but leaves a growing wave later.
+ 3rd  c_k (from point 8): damping at that step; kills the self-excitation / beats.
+ Green column background = points solvable with 1st only (0..3).
+</pre>
+</div>
+<script>
+const N=16, X0=60, DX=50, W=0.35, G=0.10, B_FROM=4, C_FROM=8;
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+let cur, tgt;
+const K1=d=>d<=3?Math.pow(10,-d/3):0.1;
+const r=(a,b)=>a+Math.random()*(b-a), q=(v,s)=>Math.round(v/s)*s;
+
+function sim(P){
+  const c1=[],c2=[],y=[],raw=[];
+  let p=0,v=0,p0=0,v0=0;
+  for(let k=0;k<N;k++){
+    let s=0; for(let i=0;i<=k;i++) s+=P.a[i]*K1(k-i); c1[k]=s;
+    const kick=k>=B_FROM?P.b[k]*0.5:0;
+    v+=kick; p+=v; c2[k]=p; v-=W*p; v*=(1+G-(k>=C_FROM?P.c[k]:0));
+    v0+=kick; p0+=v0; raw[k]=p0; v0-=W*p0; v0*=(1+G);
+    y[k]=c1[k]+c2[k];
+  }
+  return {y,c1,c2:raw,c3:c2.map((x,k)=>x-raw[k])};
+}
+function zero(){return {a:Array(N).fill(0),b:Array(N).fill(0),c:Array(N).fill(0)}}
+function randP(){
+  const P=zero();
+  for(let k=0;k<N;k++){
+    P.a[k]=Math.random()<.6?Math.round(r(-3,3)):0;
+    if(k>=B_FROM&&Math.random()<.5)P.b[k]=q(r(-1.5,1.5),0.05);
+    if(k>=C_FROM&&Math.random()<.5)P.c[k]=q(r(0,0.5),0.02);
+  }
+  return P;
+}
+function newTarget(){tgt=randP();resetCur();}
+function resetCur(){cur=randP();build();draw();}
+function showSolution(){cur=JSON.parse(JSON.stringify(tgt));build();draw();}
+
+function cost(P,ty){const y=sim(P).y;let s=0;for(let k=0;k<N;k++)s+=(y[k]-ty[k])**2;return s;}
+function auto(groups){
+  const ty=sim(tgt).y; const P=zero();
+  const opts={1:[-3,-2,-1,0,1,2,3],2:[],3:[]};
+  for(let v=-2;v<=2.001;v+=0.05)opts[2].push(q(v,0.05));
+  for(let v=0;v<=0.601;v+=0.02)opts[3].push(q(v,0.02));
+  const key={1:'a',2:'b',3:'c'}, from={1:0,2:B_FROM,3:C_FROM};
+  for(let pass=0;pass<6;pass++)
+    for(let k=0;k<N;k++) for(const g of groups){
+      if(k<from[g])continue;
+      let best=P[key[g]][k],bc=Infinity;
+      for(const v of opts[g]){P[key[g]][k]=v;const c=cost(P,ty);if(c<bc){bc=c;best=v;}}
+      P[key[g]][k]=best;
+    }
+  cur=P;build();draw();
+}
+
+function build(){
+  const S=document.getElementById('sliders');S.innerHTML='';
+  const defs=[['1st','a',-3,3,1,0],['2nd','b',-2,2,0.05,B_FROM],['3rd','c',0,0.6,0.02,C_FROM]];
+  for(const [name,key,mn,mx,st,from] of defs){
+    const row=document.createElement('div');row.className='row';
+    row.innerHTML=`<div class="lbl">${name}</div>`;
+    for(let k=0;k<N;k++){
+      const c=document.createElement('div');c.className='cell'+(k<from?' off':'')+(k<=3?' easy':'');
+      const i=document.createElement('input');i.type='range';i.min=mn;i.max=mx;i.step=st;i.value=cur[key][k];
+      const l=document.createElement('div');l.textContent=(+cur[key][k]).toFixed(key=='a'?0:2);
+      i.oninput=()=>{cur[key][k]=+i.value;l.textContent=(+i.value).toFixed(key=='a'?0:2);draw();};
+      c.append(i,l);row.append(c);
+    }
+    S.append(row);
+  }
+  const xr=document.createElement('div');xr.className='row';xr.innerHTML='<div class="lbl">x</div>'+[...Array(N)].map((_,k)=>`<div class="cell">${k}</div>`).join('');
+  S.prepend(xr);
+}
+
+function draw(){
+  const T=sim(tgt),C=sim(cur);
+  const all=[...T.y,...C.y,...C.c1,...C.c2,...C.c3];
+  let mn=Math.min(...all),mx=Math.max(...all);mn=Math.max(mn,-25);mx=Math.min(mx,25);
+  if(mx-mn<2){mx+=1;mn-=1;}
+  const H=cv.height, Y=v=>H-20-(Math.max(mn,Math.min(mx,v))-mn)/(mx-mn)*(H-40), X=k=>X0+k*DX+DX/2-25;
+  ctx.clearRect(0,0,cv.width,H);
+  ctx.fillStyle='#e6f7e6';ctx.fillRect(X(0)-DX/2,0,DX*4,H);
+  ctx.strokeStyle='#ddd';ctx.beginPath();for(let k=0;k<N;k++){ctx.moveTo(X(k),0);ctx.lineTo(X(k),H);}ctx.stroke();
+  ctx.strokeStyle='#999';ctx.beginPath();ctx.moveTo(0,Y(0));ctx.lineTo(cv.width,Y(0));ctx.stroke();
+  ctx.fillStyle='#666';ctx.fillText(mx.toFixed(1),2,24);ctx.fillText(mn.toFixed(1),2,H-22);
+  const line=(arr,col,w,dash)=>{ctx.strokeStyle=col;ctx.lineWidth=w;ctx.setLineDash(dash||[]);ctx.beginPath();arr.forEach((v,k)=>k?ctx.lineTo(X(k),Y(v)):ctx.moveTo(X(k),Y(v)));ctx.stroke();ctx.setLineDash([]);ctx.lineWidth=1;};
+  line(C.c1,'#c80',1,[4,3]);line(C.c2,'#a0a',1,[4,3]);line(C.c3,'#0a8',1,[4,3]);
+  line(T.y,'#000',2);line(C.y,'#06c',2);
+  let tot=0,ok=0,firstBad=-1;
+  for(let k=0;k<N;k++){
+    const e=Math.abs(C.y[k]-T.y[k]);tot+=e*e;
+    if(e<0.1)ok++;else if(firstBad<0)firstBad=k;
+    ctx.fillStyle=e<0.1?'#0b0':e<0.5?'#db0':'#d00';
+    ctx.beginPath();ctx.arc(X(k),Y(C.y[k]),5,0,7);ctx.fill();
+    ctx.fillText(e.toFixed(2),X(k)-12,12);
+  }
+  document.getElementById('info').textContent=`points matched (|e|<0.1): ${ok}/${N}   first unsolved point: ${firstBad<0?'none – SOLVED':firstBad}   SSE: ${tot.toFixed(3)}`;
+}
+newTarget();
+</script></body></html>
