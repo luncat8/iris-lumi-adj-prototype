@@ -124,8 +124,8 @@ getObj().data().action()
 
 [rewritten each phase, never accumulated. only constraints that matter right now. delete lines that stopped mattering.]
 
-e.g. splitting ui.js per plan 0.4: dom_smoke after each move, benches at end only.
-e.g. experiment loader derives scripts from index.html and runs them in one VM context.
+plan-playground.md done: root index.html switchable engine playground (1-e spine + 1-b/1-a/1-c A,B,C/2-qwen/2-claude).
+L1 = node playground/test/smoke.js && node playground/test/dom_smoke.js. 1-e/1-b/1-c/2-qwen load real modules; 1-a + 2-claude ported (global-collision / inline). next: 1-e skins (plan 1.1).
 
 if something is not clear or you have better idea than draft - ask user with few variants, do not guess what user mean.
 
