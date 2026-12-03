@@ -146,8 +146,9 @@ before spending effort on a claude extraction. Display unsupported capabilities 
 ## 8. Validation and acceptance
 
 L0: `node --check` on changed JS at edit checkpoints.
-L1: numerical tests for native/adapted equivalence, deterministic levels/masks, exact
-witness replay, finite buffers, future-only effects, all seven masks and human fits,
+L1: numerical tests for native/adapted equivalence, deterministic levels/masks, witness
+replay (exact, or within a native generator's documented target rounding), finite
+buffers, future-only effects, all seven masks and human fits,
 locked controls zero on every path, and evidence statuses (capped/found/rejected).
 L2 at root handoff: all playground tests plus browser smoke loaded from root HTML,
 including keyboard and pointer adjustment, disabled state, reset/reveal/apply, seeds,

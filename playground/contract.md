@@ -71,6 +71,10 @@ then evaluates and reports actual error. A failed fit never certifies impossibil
 
 For 1-b, human = exhaustive integer combinations within each six-sample segment,
 left to right; auto = the same seed followed by up to 16 coordinate-refinement sweeps.
+For 1-a, human = left-to-right greedy construction on stepped candidate grids, with the
+1st control derived from the prefix residual (the engine's 1:1 impulse kernel at its own
+point); auto adds whole-curve coordinate sweeps until no stepped move improves the error
+meaningfully, capped at 16.
 Availability is enforced during candidate enumeration, not projected after search.
 The stored witness is used only for reveal/apply, never as an optimizer start.
 Bounded chunks keep direct `file://` play responsive without requiring a worker load.
@@ -92,3 +96,8 @@ The independently seeded 30% mask intersects natural 3rd availability. Retain th
 nearest integer count, minimum one when nonempty. Apply it to the generated witness
 before simulating the task, and recompute proof results for any changed target. The
 mask, witness, target and automatic searches must describe the same control space.
+
+Engines whose native generator rounds targets onto a fixed decimal grid (1-a rounds to
+0.001) keep that grid: dense levels reuse the generator's own rounded target so its
+checks describe exactly that target, and a stored witness replays within the rounding
+bound instead of exactly.

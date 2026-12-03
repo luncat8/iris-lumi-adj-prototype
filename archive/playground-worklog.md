@@ -1,5 +1,18 @@
 # Playground worklog
 
+## engine.1 — 1-a adapter and engine switching
+- changed: `playground/engines/e1a.js`, `index.html`, `registry.js` — feature; native 1-a adapter with stepped fitting and heuristic evidence, prototype game sources loaded, second registry entry.
+- changed: `playground/session.js`, `gui-toolbar.js`, `gui-slider.js` — feature; capability-driven config sanitize and option controls, float-step quantization at the slider.
+- changed: `playground/test/load.js`, `test/contract.js`, `test/browser.js` — validation; both engines in one contract suite, browser engine-switch round trip.
+- changed: `contract.md`, `plan §8`, `findings` — rounding-bound witness replay, 1-a fit semantics, redeclaration/float-step lessons.
+- review: plan rewrite (3b07342) checked against the pre-rewrite plan — substantive corrections kept (scoped evidence, sparse-before-target, flat contract); fixed "integer controls" message leak and 1-b-only help text in place.
+- validation: `node --check` touched files; `npm test` pass — contract sessions=322 fits=106 max_generation_ms=339.8 max_fit_ms=1659.7; browser file/HTTP boot, switching, page_errors=0 external_requests=0.
+- decision: dense levels keep the native generator's rounded target so its own checks describe exactly that target; only the subpoints retarget recomputes the three checks (+165 ms, masked creates only).
+- decision: 1-a fit derives the 1st from the prefix residual via the engine's 1:1 kernel, never from the witness; refinement sweeps stop on meaningful SSE improvement (1e-7), cap 16.
+- measurement: worst contract fit 1.66 s is the mask ①+② sparse case (impossible target, full sweep cap); playable masks ≤0.45 s, human ≤0.21 s; every sweep and construction step yields.
+- pitfalls: duplicate function declarations load-order-wins; float-grid descent needs a real convergence threshold — full notes in findings.
+- next: engine.2 — audit the 1-e dependency call graph (rng/sim/skin/solver/level) and adapt multichannel controls behind the flat contract.
+
 ## review.1 — plan-playground
 - changed: `plan-playground.md` — design; 1-b-first delivery, flat controls, scoped evidence, async fitting and validation gates.
 - changed: `playground/contract.md` — stable adapter/session specification and constrained fitting semantics.
