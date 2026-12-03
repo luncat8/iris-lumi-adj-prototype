@@ -2,7 +2,7 @@
 // edit for: adding validated engine adapters
 
 function playgroundEngines() {
-	return [playground1b];
+	return [playground1b, playground1a];
 }
 
 if (typeof module !== 'undefined') module.exports = { playgroundEngines };

@@ -71,15 +71,19 @@ edit for: static structure and engine dependency loading -->
 		</section>
 		<p class="pg-message" data-ui="message" role="status"></p>
 		<details class="pg-help"><summary>How the adjustments work</summary>
-			<p>1st gives an immediate impulse that decays quickly, leaving a small permanent shift. 2nd adds slope and a wave that grows into the future. 3rd damps the wave arriving from earlier points; it does not remove the slope or filter the wave born at its own point.</p>
-			<p>There are six samples per adjustment point. All samples must be within tolerance, not just the points with sliders. “3rd at 30%” retains a seeded selection of filter controls and builds a reachable target from that selection. Changing level options starts a fresh puzzle.</p>
-			<p>Auto-fit searches from zero without reading the stored solution. Human-like uses a left-to-right search over each segment; the other buttons also refine the whole curve. These are best-effort searches, not proofs that a failed fit is impossible.</p>
+			<p>The active engine's three adjustment types are summarized above the plot; each engine keeps its native ranges and puzzle generator.</p>
+			<p>Adjustments affect only their point and the future. All samples must be within tolerance, not just the points with sliders. “3rd at 30%” retains a seeded selection of 3rd controls and builds a reachable target from that selection. Changing level options starts a fresh puzzle.</p>
+			<p>Auto-fit searches from zero without reading the stored solution. Human-like searches left to right without refinement; the other buttons refine the whole curve afterwards. These are best-effort searches, not proofs that a failed fit is impossible.</p>
 		</details>
 	</main>
 	<script src="prototype/1/1-b/src/game/model.js"></script>
+	<script src="prototype/1/1-a/src/game/model.js"></script>
+	<script src="prototype/1/1-a/src/game/rng.js"></script>
+	<script src="prototype/1/1-a/src/game/generator.js"></script>
 	<script src="playground/colors.js"></script>
 	<script src="playground/subpoints.js"></script>
 	<script src="playground/engines/e1b.js"></script>
+	<script src="playground/engines/e1a.js"></script>
 	<script src="playground/registry.js"></script>
 	<script src="playground/gui-slider.js"></script>
 	<script src="playground/gui-chart.js"></script>
