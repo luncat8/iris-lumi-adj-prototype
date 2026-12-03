@@ -1,5 +1,15 @@
 # Playground worklog
 
+## gui.2 — full-width chart fitting
+- changed: `playground/gui-chart.js` — fix; chart dx stretches to the viewport width (DX_MIN floor only, no dx cap), right pad now covers half a 74px grid column so the last column fits.
+- changed: `playground/test/browser.js` — validation; responsive width expectation 1796px → 1836px at a 390px viewport.
+- changed: `findings-pitfalls-skills.md` — note on sampling-density-tuned caps and half-column right padding.
+- validation: `npm test` pass — contract sessions=322 fits=106 max_generation_ms=400.9 max_fit_ms=1547.5; browser responsive=1, page_errors=0 external_requests=0.
+- measurement: 1440px viewport — 1-a canvas 1358px, column spacing 113px (was 300px / 20px, columns overlapping); 1-b 12pts 1358px, 24pts 1836px scrolling as designed.
+- decision: no dx cap — the 20px cap was tuned for 1-b's dense N=48…144 and crushed 1-a's N=12 into a 300px sliver; fill the viewport, floor at DX_MIN, let dense levels scroll.
+- pitfalls: a spacing cap tuned for one engine's sample density breaks another engine's layout; the right pad must include half a grid column, or the last column overflows the scroll viewport. full note in findings.
+- next: engine.2 — audit the 1-e dependency call graph (rng/sim/skin/solver/level) and adapt multichannel controls behind the flat contract.
+
 ## engine.1 — 1-a adapter and engine switching
 - changed: `playground/engines/e1a.js`, `index.html`, `registry.js` — feature; native 1-a adapter with stepped fitting and heuristic evidence, prototype game sources loaded, second registry entry.
 - changed: `playground/session.js`, `gui-toolbar.js`, `gui-slider.js` — feature; capability-driven config sanitize and option controls, float-step quantization at the slider.
