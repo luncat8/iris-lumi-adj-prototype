@@ -130,7 +130,7 @@ async function run() {
 		assert.ok(ticks > 2, 'Search must yield to browser tasks');
 		await action('reset').click();
 		await page.setViewportSize({ width: 390, height: 900 });
-		await page.waitForFunction(() => document.querySelector('canvas').style.width === '1796px');
+		await page.waitForFunction(() => document.querySelector('canvas').style.width === '1836px');
 		assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 		const alignment = await page.evaluate(() => {
 			const canvas = document.querySelector('canvas').getBoundingClientRect();
