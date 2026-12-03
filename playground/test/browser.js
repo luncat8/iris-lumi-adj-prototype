@@ -53,7 +53,7 @@ async function run() {
 		})));
 		await page.goto(pathToFileURL(path.join(testRoot, 'index.html')).href);
 		assert.equal(await sliders.count(), 36);
-		assert.equal(await ui('engine').locator('option').count(), 1);
+		assert.equal(await ui('engine').locator('option').count(), 2);
 		assert.match(await ui('evidence-detail').textContent(), /Other pairs and uniqueness are not proved/);
 		const initial = await snapshot();
 		const first = sliders.first();
@@ -159,6 +159,28 @@ async function run() {
 		assert.equal(await ui('seed').inputValue(), '20261203');
 		await action('reveal').click(); await action('apply').click();
 		assert.equal(await ui('matched').textContent(), '72/72');
+		await ui('engine').selectOption('1-a');
+		assert.equal(await sliders.count(), 36);
+		assert.equal(await ui('stage').isDisabled(), true);
+		assert.equal(await ui('task').isDisabled(), true);
+		assert.equal(await ui('points').isDisabled(), true);
+		assert.equal(await ui('subpoints').isDisabled(), false);
+		assert.match(await ui('evidence-detail').textContent(), /heuristic/);
+		const floatStep = sliders.first();
+		await floatStep.focus(); await floatStep.press('ArrowUp');
+		assert.equal(await value(floatStep), 0.1);
+		await floatStep.press('0');
+		await action('reveal').click(); await action('apply').click();
+		assert.equal(await ui('matched').textContent(), '12/12');
+		assert.ok(parseFloat(await ui('max').textContent()) <= 0.001);
+		await page.locator('[data-action="fit"][data-mask="7"]:not([data-strategy])').click();
+		await page.waitForFunction(() => document.querySelector('[data-ui="controls"]').disabled === false);
+		assert.match(await ui('message').textContent(), /max \|Δ\|/);
+		await ui('engine').selectOption('1-b');
+		assert.equal(await ui('stage').isDisabled(), false);
+		assert.equal(await ui('task').isDisabled(), false);
+		assert.equal(await ui('points').isDisabled(), false);
+		assert.deepEqual(await snapshot(), initial);
 		assert.deepEqual(errors, []); assert.deepEqual(external, []);
 		console.log('browser_pass=1 file_boot=1 http_boot=1 keyboard=1 pointer=1 masks=7 sparse=1 responsive=1 cooperative_fit=1 page_errors=0 external_requests=0');
 	} finally {

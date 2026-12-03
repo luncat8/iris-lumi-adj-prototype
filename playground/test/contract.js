@@ -13,26 +13,27 @@ const close = (a, b, tolerance = 1e-10) => {
 	for (let i = 0; i < a.length; i++) assert.ok(Math.abs(a[i] - b[i]) < tolerance, `sample=${i} a=${a[i]} b=${b[i]}`);
 };
 const snapshot = s => JSON.stringify({ base: values(s.base), target: values(s.target), controls: s.controls });
-function create(seed, config) {
+function create(seed, config, source = engine) {
 	const start = performance.now();
-	const s = engine.create(seed, config);
+	const s = source.create(seed, config);
 	maximumGenerationMs = Math.max(maximumGenerationMs, performance.now() - start);
 	sessions++;
 	return s;
 }
-function witness(s) {
+function witness(s, tolerance = 1e-10, source = engine) {
 	for (const control of s.controls) {
 		assert.ok(control.enabled || control.solution === 0);
 		control.value = control.solution;
 	}
-	engine.evaluate(s);
-	close(s.result, s.target);
+	source.evaluate(s);
+	close(s.result, s.target, tolerance);
 }
 function validate(s, mask = 7) {
 	for (const control of s.controls) {
 		assert.ok(Number.isFinite(control.value));
 		assert.ok(control.value >= control.min && control.value <= control.max);
-		assert.equal((control.value - control.min) % control.step, 0);
+		const units = (control.value - control.min) / control.step;
+		assert.ok(Math.abs(units - Math.round(units)) < 1e-6, `stepped ${control.id} units=${units}`);
 		if (!control.enabled || !(mask & (1 << control.type))) assert.equal(control.value, 0);
 	}
 	for (let n = 0; n < s.N; n++) {
@@ -138,6 +139,72 @@ async function run() {
 	assert.equal(values(api.subpoints(1, [1])).reduce((a, b) => a + b), 1);
 	assert.equal(values(api.subpoints(1, [0, 1, 0, 1])).filter(Boolean).length, 1);
 	assert.notEqual(api.colors(0, 0.05), api.colors(0.05, 0.05));
+
+	const oneA = api.engines['1-a'];
+	assert.equal(JSON.stringify(oneA.capabilities), JSON.stringify({ stages: false, tasks: ['curve'], pointCounts: [12], subpoints: true, human: true }));
+	const evidenceA = api.oneAEvidence({ only1: { bestMaxAbs: 10.5 }, only12: { bestMaxAbs: 12 }, only13: { bestMaxAbs: 4.2 }, degraded: false });
+	assert.equal(evidenceA.kind, 'witness');
+	assert.match(evidenceA.detail, /1st alone.*→ rejected/);
+	assert.match(evidenceA.detail, /not exhaustive/);
+	assert.match(api.oneAEvidence({ only1: { bestMaxAbs: 8.9 }, only12: { bestMaxAbs: 12 }, only13: { bestMaxAbs: 4.2 }, degraded: true }).detail, /not rejected/);
+	assert.match(api.oneAEvidence({ only1: { bestMaxAbs: 8.9 }, only12: { bestMaxAbs: 12 }, only13: { bestMaxAbs: 4.2 }, degraded: true }).detail, /gate unmet/);
+	for (const subpoints of [false, true]) for (const seed of [0, 19, 20261203, 4294967295]) {
+		const config = { points: 12, stage: 3, task: 'curve', subpoints };
+		const s = create(seed, config, oneA);
+		assert.equal(snapshot(s), snapshot(oneA.create(seed, config)));
+		validate(s);
+		const puzzle = api.puzzle(seed);
+		close(s.base, puzzle.initial);
+		if (!subpoints) for (let n = 0; n < s.N; n++) assert.ok(Math.abs(s.target[n] - puzzle.target[n]) <= 5.1e-4, `target rounding ${n}`);
+		const sparseCount = s.controls.filter(control => control.type === 2 && control.enabled).length;
+		assert.equal(sparseCount, subpoints ? Math.max(1, Math.round(12 * 0.3)) : 12);
+		const masked = { v1: Array.from(puzzle.solution.v1), v2: Array.from(puzzle.solution.v2), s: Array.from(puzzle.solution.s) };
+		for (let k = 0; k < 12; k++) if (!s.controls[k * 3 + 2].enabled) masked.s[k] = 0;
+		close(s.target, api.oneAEvaluate(masked, Array.from(puzzle.initial)).result.map(api.oneAClean), 1e-9);
+		witness(s, 5.1e-4, oneA);
+		assert.equal(s.evidence.kind, 'witness');
+		if (!subpoints) assert.match(s.evidence.detail, /rejected/);
+	}
+	for (const subpoints of [false, true]) {
+		const s = create(71, { points: 12, stage: 3, task: 'curve', subpoints }, oneA);
+		const targetBefore = values(s.target);
+		for (const mask of [1, 2, 4, 3, 5, 6, 7]) {
+			for (const control of s.controls) control.value = control.solution;
+			const start = performance.now();
+			await oneA.fit(s, mask, 'auto');
+			maximumFitMs = Math.max(maximumFitMs, performance.now() - start);
+			fits++;
+			oneA.evaluate(s); validate(s, mask);
+			assert.deepEqual(values(s.target), targetBefore);
+			const fitted = s.controls.map(c => c.value);
+			for (const control of s.controls) control.value = 0;
+			await oneA.fit(s, mask, 'auto');
+			assert.deepEqual(s.controls.map(c => c.value), fitted);
+		}
+		await oneA.fit(s, 7, 'human'); fits++;
+		oneA.evaluate(s); validate(s);
+		for (const control of s.controls) Object.defineProperty(control, 'solution', { get() { throw new Error('Solver read stored witness'); } });
+		await oneA.fit(s, 7, 'auto');
+	}
+	const causalA = create(3, { points: 12, stage: 3, task: 'curve', subpoints: false }, oneA);
+	causalA.controls[1].value = 4;
+	oneA.evaluate(causalA);
+	const beforeA = values(causalA.result);
+	causalA.controls.find(control => control.x === 5 && control.type === 0).value = 5;
+	oneA.evaluate(causalA);
+	for (let n = 0; n < 5; n++) assert.equal(causalA.result[n], beforeA[n]);
+	assert.ok(causalA.result.some((value, n) => n >= 5 && Math.abs(value - beforeA[n]) > 1e-6));
+	const cooperativeA = create(19, { points: 12, stage: 3, task: 'curve', subpoints: true }, oneA);
+	const synchronousA = create(19, { points: 12, stage: 3, task: 'curve', subpoints: true }, oneA);
+	let yieldsA = 0;
+	await oneA.fit(cooperativeA, 7, 'auto', async () => { yieldsA++; });
+	await oneA.fit(synchronousA, 7, 'auto');
+	assert.ok(yieldsA >= 12);
+	assert.deepEqual(cooperativeA.controls.map(c => c.value), synchronousA.controls.map(c => c.value));
+	const forward = create(20261203, options);
+	create(20261203, options, oneA);
+	const back = create(20261203, options);
+	assert.equal(snapshot(forward), snapshot(back));
 	console.log(`contract_pass=1 sessions=${sessions} fits=${fits} max_generation_ms=${maximumGenerationMs.toFixed(1)} max_fit_ms=${maximumFitMs.toFixed(1)}`);
 }
 
