@@ -1,0 +1,48 @@
+think about possible gameplay:
+
+### examples 1, 2
+
+user set character outfit wearing or choose companions or select planet to land on - this is 1st adj
+then he choose training program or journey path - this is 2nd adj
+3rd is what tools or settings he use on this place to find gold, or to make a good photo
+finally he should make investigation where gold may be found that lead to theory of gold mineralogy or produce good looking photo album.
+
+### example 3:
+
+1st adj is choose current tool: microscope, bioreactor, purse to buy competitor's results. 
+
+2nd adj is 3 balance sliders theory research of existing knowledge vs practical experiments vs developing conclusions and our own theory. 3 sliders may return 1 or 2 final value to easy apply result 
+
+3rd adj is minigame per every point. user build DNA with blocks and produce visually good looking shape this signaling the result value is good. result of minigame is value , as we told in draft 3rd adj helps to fix errors, but minigames are not easy to solve
+
+
+### example 4 most close of actual gameplay
+
+curves are hidden from player (we draw visible just for easy test)
+there is some indicator that hint player all goes right: Petri dish with few round colonies pastel color - this indicate all good.
+there are some hints of what instrument or values may be suitable now.
+ target curve hidden but  target result may be partially revealed eg player know the color of the now must be  rgba 0.9,0.8,0.8,0.5 and number 1-3 colonies of ~2cm size.
+
+
+
+1st adj has big influence like temperature or substrate. and in case of big difference from target - dish can overcrowd with mold, contaminated with other species colonies, or grow slow, mutated.
+
+2nd adj is add some instrumental adj like microscope focus or better proportion of color chemistry. indicate 2nd is good is micro-photo show clear colorful picture, 2nd bad - aberrations, blurry, non colorized, difficult to separate from other.
+another possibility (we can implement every n-th 2nd adj  minigame - not apply 2nd directly but ask how meany our microbes are on the photo.
+
+3rd we choose minor parameters that helps to separate current genotype with desired abilities from other and help clear troubles:
+add antibiotics, antifungal, florescence agents associated with desired genomes, some substrate that should be utilized. solving this minigame good result of compensate previous errors and output Petri dish will looks good again
+
+finally if most points solved and result is not diverged from target then game has good final - discovery. bad final may be messy result or biohazard
+
+#### possible variants
+
+show hint of adj dif from good adj. VS result diff from current result. 
+i think result should be always and current minigame status is solved good or not player can see from game state or from global result - so games has variations.
+
+note minigame we called any adj solving from set int for 1st adj to play anything in 3rd : storyline: you play 'go' with a monk and finally has inspiration of how adjust it and decrease loss to just 12% difference from ideal or to be 10x smaller loss then current.
+
+
+### next
+
+suggest different example5 that generalize and best fit system and good for actual gameplay implementation

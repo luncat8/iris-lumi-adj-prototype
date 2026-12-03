@@ -1,0 +1,8 @@
+mask=a1 band1=0.000 band2=0.160 band3=1.004 max=3.908 solved=0.35 seeds=20 skin=debug
+mask=a2 band1=1.185 band2=0.480 band3=1.749 max=6.165 solved=0.39 seeds=20 skin=debug
+mask=a3 band1=1.185 band2=1.294 band3=3.124 max=7.983 solved=0.08 seeds=20 skin=debug
+mask=a12 band1=0.000 band2=0.038 band3=1.007 max=5.670 solved=0.64 seeds=20 skin=debug
+mask=a13 band1=0.000 band2=0.160 band3=0.625 max=3.086 solved=0.61 seeds=20 skin=debug
+mask=a23 band1=1.185 band2=0.480 band3=0.454 max=3.482 solved=0.56 seeds=20 skin=debug
+mask=all band1=0.000 band2=0.038 band3=0.060 max=0.661 solved=0.93 seeds=20 skin=debug
+time_ms=5593

@@ -88,7 +88,10 @@ For example, 1st adds a constant term that starts acting from the next point, or
 
 - Verify that the game can't be easily solved by moving only two types: 1st and 2nd, 1st and 3rd, 2nd and 3rd.
 
-add helper button at automatic adjust [all 1st] [all 2nd] [all 3rd] so i can press and see that game cant be solved in only one type
+add helper auto-solve
+- button at automatic adjust [all 1st] [all 2nd] [all 3rd] so i can press and see that game cant be solved in only one type
+- human-like solver to test gameplay: it try solve current point with 1st, then adjust result with 2nd, then with 3rd, then if no luck - try once more, then try previous stem but only if unsolved difference is bit, if difference is small on each step - solver do not try to set is to zero, but proceed with next step. this will emulate typical players gameplay.
+
 
 ## Open questions
 

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iris-lumi · curve-matching prototype (A / B / C)</title>
+<style>
+	* { box-sizing: border-box; }
+	body { margin: 0; padding: 10px; font: 13px/1.4 system-ui, sans-serif; color: #111827; background: #f8fafc; }
+	#toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+	#toolbar label { display: inline-flex; align-items: center; gap: 3px; }
+	button, select, input { font: inherit; padding: 4px 8px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; cursor: pointer; }
+	button:hover { background: #eef2ff; }
+	#readout { margin: 4px 0; font-size: 12px; }
+	#legend { margin: 2px 0 6px; min-height: 16px; }
+	#canv { width: 100%; border: 1px solid #e2e8f0; background: #fff; display: block; }
+	#panel { display: flex; gap: 0; overflow-x: auto; border: 1px solid #e2e8f0; border-top: none; background: #fff; padding: 6px; }
+	.col { min-width: 96px; flex: 0 0 auto; border-right: 1px dashed #e5e7eb; padding: 0 6px; text-align: center; }
+	.col:last-child { border-right: none; }
+	.x { font-weight: 600; margin-bottom: 4px; }
+	.srow { display: flex; flex-direction: column; align-items: center; margin: 3px 0; }
+	.srow.locked { opacity: .45; }
+	.srow .lbl { font-size: 11px; color: #475569; }
+	.srow input[type=range] { width: 76px; }
+	.srow .v { font-size: 11px; font-variant-numeric: tabular-nums; }
+	.srow .lock { font-size: 10px; color: #94a3b8; }
+	.res { font-size: 11px; font-variant-numeric: tabular-nums; margin-top: 4px; min-height: 14px; }
+	#checkOut { margin-top: 10px; }
+	.chk { border-collapse: collapse; font-size: 12px; }
+	.chk th, .chk td { border: 1px solid #e2e8f0; padding: 3px 10px; text-align: center; }
+	.note { font-size: 11px; color: #64748b; margin-top: 4px; }
+	h1 { font-size: 15px; margin: 0 0 6px; }
+	.hint { font-size: 11px; color: #64748b; margin: 0 0 8px; max-width: 900px; }
+</style>
+</head>
+<body>
+<h1>curve-matching prototype — compare three adjustment models</h1>
+<p class="hint">Match the <b>current</b> (green) curve to the <b>target</b> (blue dashed) by setting the three control families at each x. 1st adjustment is available everywhere; 2nd unlocks at x≥5; 3rd at x≥9. Use <b>Auto 1st/2nd/3rd</b> to see that no single family solves it, or <b>Difficulty check</b> for all family combinations.</p>
+
+<div id="toolbar">
+	<label>model <select id="modelSel"></select></label>
+	<label>baseline <select id="baselineSel"><option value="flat">flat</option><option value="random">random</option></select></label>
+	<button id="btnNew">New target</button>
+	<button id="btnSolution">Show solution</button>
+	<button id="btnReset">Reset</button>
+	<button id="btnAutoA">Auto 1st</button>
+	<button id="btnAutoB">Auto 2nd</button>
+	<button id="btnAutoC">Auto 3rd</button>
+	<button id="btnAutoAll">Auto all</button>
+	<button id="btnCheck">Difficulty check</button>
+	<label><input type="checkbox" id="tBase" checked> base</label>
+	<label><input type="checkbox" id="tTarget" checked> target</label>
+	<label><input type="checkbox" id="tCurrent" checked> current</label>
+	<label><input type="checkbox" id="tEffects" checked> effects</label>
+	<label>tol <input type="number" id="tol" value="0.05" step="0.01" style="width:60px"></label>
+</div>
+
+<div id="readout"></div>
+<div id="legend"></div>
+<canvas id="canv"></canvas>
+<div id="panel"></div>
+<div id="checkOut"></div>
+
+<script src="rng.js"></script>
+<script src="models.js"></script>
+<script src="model-a.js"></script>
+<script src="model-b.js"></script>
+<script src="model-c.js"></script>
+<script src="view.js"></script>
+<script src="help.js"></script>
+<script src="ui.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

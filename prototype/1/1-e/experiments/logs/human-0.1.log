@@ -1,0 +1,2 @@
+mask=human band1=0.000 band2=0.007 band3=0.150 max=1.164 solved=0.90 seeds=20 skin=debug
+time_ms=108

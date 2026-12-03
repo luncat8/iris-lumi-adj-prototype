@@ -1,0 +1,13 @@
+# findings, pitfalls, skills
+
+- greedy solver: with an instant 1st, lookahead 1 beat lookahead 2 (solved 0.96 vs 0.84). with a partial 1st onset both fail band 1 (0.43 / 0.70 mean err): score x+1 by a rollout over the next point's 1st instead (band1 0, all solved 0.95 at onset 0.5).
+- 2nd-adj beat growth RHO (instant-1st engine): 1.12 let 1st+2nd reach band3 mean 0.14; 1.2 gave 0.46 while all-types stayed 0.011. with the onset engine 1.2 keeps 1-step repair at 0.18, 1.15 gives 0.24 but better band3 (0.033 vs 0.060).
+- future-only rule enables per-point state snapshots: an edit or solver probe at x re-simulates only x..x+look, no full-curve rerun.
+- solver full grid (7·41·6·31 = 53k probes/point) costs ~3 s per auto-solve; coarse (~7 values/control) then fine (stride 1 around coarse best) is ~0.1 s with the same solved fraction (0.96).
+- vm.runInContext shares top-level const/let between scripts of one context (like browser script tags), but they are not ctx properties: read them with runInContext('name', ctx).
+- dom smoke without jsdom: a Proxy stub where every property is a callable stub, Symbol.toPrimitive -> 0, and appended children/listeners are stored; walk children to click buttons. strings passed to append() are not stubs — skip them in the walk.
+- headless screenshots without a system browser: npm i puppeteer-core @sparticuz/chromium in t/ (gitignored); brotli-decompress bin/al2023.tar.br to /tmp/al and run with LD_LIBRARY_PATH=/tmp/al/lib:/tmp (libnss3 is missing otherwise).
+- recovery (back-1 rule): with an instant 1st an opposite integer impulse cancels an earlier ±2 mistake at once (1-step 0.95); narrowing 3rd ranges does not help (0.76..0.91). what decides it is the same-point authority of every lever: 1st onset 0.3 + a3f ≤ 0.4 gives 1-step 0.18, median 2, max 4; onset 0.5 or a3f 0.6 leave 0.35..0.43.
+- a hint or minigame that needs the solver's ideal must not leave probe values in ctrl: save, solve, copy out, restore, re-apply (solverIdeal).
+- human-like playthrough (solverHuman): score each type at the point where it acts — 1st/3rd at x, 2nd at x+1 (the engine gives 2nd zero same-point authority, so a same-point score leaves a2 at its biased default and the 2nd phase does nothing). the retry is a second phase-ordered pass, i.e. coordinate descent from the now-set state, so it is deterministic yet still improves; accept a solved point (loss<1) without grinding toward zero, and go back one point only when the gap stays large (loss>=2).
+- solver search assumes every control is a plain range (ctrlSteps/ctrlValue). plan 0.1 section 6 names skin.candidates for choice/simplex grids but it is unimplemented; plan 1.1 cards and plan 1.3 simplex cannot be searched until solverCollect/solverCoarse honor it.

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iris-lumi adj prototype</title>
+<style>
+body { margin: 8px; font: 13px system-ui, sans-serif; background: #15171c; color: #ddd; }
+button, select, input { font: inherit; background: #262a33; color: #ddd; border: 1px solid #444; border-radius: 3px; padding: 2px 6px; }
+button:hover { background: #333846; }
+button.on { background: #3d5170; }
+#toolbar { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-bottom: 6px; }
+#toolbar .group { display: flex; gap: 3px; align-items: center; }
+#turnbar { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; font-family: ui-monospace, monospace; }
+#overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); align-items: center; justify-content: center; }
+#overlay .panel { background: #20242c; border: 1px solid #444; border-radius: 6px; padding: 16px 20px; min-width: 340px; text-align: center; }
+#overlay h3 { margin: 0 0 12px; font-weight: 500; }
+#status { font-family: ui-monospace, monospace; margin: 4px 0; white-space: pre; }
+#canv { display: block; width: 100%; height: 340px; background: #1b1e25; }
+#grid { display: grid; gap: 2px 0; margin-top: 4px; }
+#grid .lab { font-size: 11px; color: #999; align-self: center; }
+#grid .hx { text-align: center; font-family: ui-monospace, monospace; border-radius: 3px; }
+#grid .cell { display: flex; flex-direction: column; align-items: center; }
+#grid .cell input { writing-mode: vertical-lr; direction: rtl; width: 18px; height: 70px; margin: 0; padding: 0; }
+#grid .cell span { font-size: 10px; font-family: ui-monospace, monospace; color: #bbb; }
+#grid .cell.locked { opacity: 0.2; }
+</style>
+</head>
+<body>
+<div id="toolbar"></div>
+<div id="turnbar"></div>
+<div id="status"></div>
+<canvas id="canv"></canvas>
+<div id="grid"></div>
+<div id="overlay"></div>
+<script src="rng.js"></script>
+<script src="sim.js"></script>
+<script src="level.js"></script>
+<script src="solver.js"></script>
+<script src="hint.js"></script>
+<script src="skin-debug.js"></script>
+<script src="overlay.js"></script>
+<script src="minigame.js"></script>
+<script src="mg-stop.js"></script>
+<script src="turn.js"></script>
+<script src="plot.js"></script>
+<script src="sliders.js"></script>
+<script src="toolbar.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

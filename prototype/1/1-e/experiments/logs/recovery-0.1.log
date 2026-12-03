@@ -1,0 +1,3 @@
+recover_median=2 recover_1step=0.18 recover_2step=0.65 recover_3step=0.10 recover_max=4 recover_fail=0.00 cases=91 skipped=9 delta=2 seeds=20
+recover_median=1 recover_1step=0.55 recover_2step=0.37 recover_3step=0.02 recover_max=4 recover_fail=0.00 cases=91 skipped=9 delta=1 seeds=20
+recover_median=2 recover_1step=0.08 recover_2step=0.78 recover_3step=0.11 recover_max=4 recover_fail=0.00 cases=91 skipped=9 delta=3 seeds=20
