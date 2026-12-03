@@ -16,6 +16,10 @@ function playgroundSession() {
 		if (busy) return;
 		const selected = catalogue.find(item => item.id === next.engine);
 		if (!selected) return;
+		const caps = selected.capabilities;
+		if (!caps.stages) next.stage = 3;
+		if (!caps.tasks.includes(next.task)) next.task = caps.tasks[0];
+		if (!caps.pointCounts.includes(next.points)) next.points = caps.pointCounts.reduce((best, item) => Math.abs(item - next.points) < Math.abs(best - next.points) ? item : best);
 		try {
 			const created = selected.create(next.seed, next);
 			engine = selected; session = created; config = next;
@@ -69,7 +73,7 @@ function playgroundSession() {
 		if (busy) return;
 		busy = true;
 		ui.toolbar.busy(true);
-		ui.toolbar.message(strategy === 'human' ? 'Searching left to right…' : 'Searching integer controls…');
+		ui.toolbar.message(strategy === 'human' ? 'Searching left to right…' : 'Searching stepped controls…');
 		setTimeout(async () => {
 			try {
 				const start = performance.now();

@@ -35,7 +35,8 @@ function playgroundSlider(control, color, onChange, onActive) {
 	}
 	function set(value) {
 		if (!control.enabled) return;
-		const quantized = control.min + Math.round((value - control.min) / control.step) * control.step;
+		const decimals = (String(control.step).split('.')[1] || '').length;
+		const quantized = Number((control.min + Math.round((value - control.min) / control.step) * control.step).toFixed(decimals));
 		const next = Math.max(control.min, Math.min(control.max, quantized));
 		if (control.value !== next) onChange(control, next);
 	}

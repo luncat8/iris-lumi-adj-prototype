@@ -37,9 +37,18 @@ function playgroundToolbar(root, actions) {
 		return { engine: refs.engine.value, seed, stage: Number(refs.stage.value), task: refs.task.value, points: Number(refs.points.value), subpoints: refs.subpoints.checked };
 	}
 	function configure(config, engine, s) {
-		for (const name of ['engine', 'seed', 'stage', 'task', 'points']) refs[name].value = String(config[name]);
+		for (const name of ['engine', 'seed', 'stage', 'task']) refs[name].value = String(config[name]);
+		refs.points.replaceChildren();
+		for (const count of engine.capabilities.pointCounts) {
+			const option = document.createElement('option');
+			option.value = String(count); option.textContent = String(count);
+			refs.points.append(option);
+		}
+		refs.points.value = String(config.points);
 		refs.subpoints.checked = config.subpoints;
 		refs.stage.disabled = !engine.capabilities.stages;
+		refs.task.disabled = engine.capabilities.tasks.length < 2;
+		refs.points.disabled = engine.capabilities.pointCounts.length < 2;
 		refs.subpoints.disabled = !engine.capabilities.subpoints || config.stage < 3;
 		refs.description.textContent = engine.description;
 		refs.evidence.textContent = s.evidence.title;
