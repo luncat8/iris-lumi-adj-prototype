@@ -8,6 +8,10 @@ function playgroundChart(root, onActive, onResize) {
 	const viewport = root.querySelector('.pg-scroll');
 	const ctx = canvas.getContext('2d');
 	const geometry = { left: 48, dx: 12, width: 1000, height: 456 };
+	// stretch to the available width, but never tighter than DX_MIN so dense
+	// levels scroll sideways instead of squeezing; right pad keeps the last
+	// 74px grid column inside the scroll viewport (chart margin + half column)
+	const DX_MIN = 12, RIGHT_PAD = 72, SCROLL_PAD = 16;
 	let session = null;
 	let low = -1, high = 1, influenceMax = 3;
 	const top = 20, plotHeight = 250, lowerTop = 310, lowerHeight = 116;
@@ -25,8 +29,9 @@ function playgroundChart(root, onActive, onResize) {
 	}
 	function resize() {
 		if (!session) return;
-		geometry.dx = Math.max(12, Math.min(20, (viewport.clientWidth - 80) / (session.N - 1)));
-		geometry.width = Math.ceil(geometry.left + (session.N - 1) * geometry.dx + 32);
+		const avail = Math.max(0, viewport.clientWidth - SCROLL_PAD - geometry.left - RIGHT_PAD);
+		geometry.dx = Math.max(DX_MIN, avail / (session.N - 1));
+		geometry.width = Math.ceil(geometry.left + (session.N - 1) * geometry.dx + RIGHT_PAD);
 		const ratio = window.devicePixelRatio || 1;
 		canvas.width = Math.round(geometry.width * ratio);
 		canvas.height = Math.round(geometry.height * ratio);
