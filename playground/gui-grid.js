@@ -45,7 +45,10 @@ function playgroundGrid(root, onChange, onActive) {
 	}
 	function layout(geometry) {
 		root.style.width = geometry.width + 'px';
-		for (const entry of columns) entry.column.style.left = geometry.left + entry.x * geometry.dx + 'px';
+		for (const entry of columns) {
+			entry.column.style.width = geometry.colW + 'px';
+			entry.column.style.left = geometry.left + entry.x * geometry.dx + 'px';
+		}
 	}
 	function update(s, reveal, activeX) {
 		for (const entry of columns) {
