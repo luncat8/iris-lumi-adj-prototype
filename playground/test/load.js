@@ -14,7 +14,7 @@ function playgroundTestLoad() {
 		if (script === 'playground/main.js') continue;
 		vm.runInContext(fs.readFileSync(path.join(testRoot, script), 'utf8'), context, { filename: script });
 	}
-	return vm.runInContext('({ engines: { "1-b": playground1b, "1-a": playground1a }, engine: playground1b, evidence: playground1bEvidence, oneAEvidence: playground1aEvidence, subpoints: playgroundSubpoints, makeLevel, simulate, sequentialFit, zeroParams, puzzle: generatePuzzle, oneAEvaluate: evaluate, oneAClean: clean, oneACheckOnly1: checkOnly1, colors: playgroundLossColor })', context);
+	return vm.runInContext('({ engines: { "1-b": playground1b, "1-a": playground1a, "1-e": playground1e }, engine: playground1b, evidence: playground1bEvidence, oneAEvidence: playground1aEvidence, oneEEvidence: playground1eEvidence, subpoints: playgroundSubpoints, makeLevel, simulate, sequentialFit, zeroParams, puzzle: generatePuzzle, oneAEvaluate: evaluate, oneAClean: clean, oneACheckOnly1: checkOnly1, colors: playgroundLossColor })', context);
 }
 
 module.exports = { playgroundTestLoad, testRoot };
