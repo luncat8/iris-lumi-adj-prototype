@@ -7,14 +7,35 @@ function playgroundChart(root, onActive, onResize) {
 	const clipped = root.querySelector('[data-clipped]');
 	const viewport = root.querySelector('.pg-scroll');
 	const ctx = canvas.getContext('2d');
-	const geometry = { left: 48, dx: 12, width: 1000, height: 456 };
-	// stretch to the available width, but never tighter than DX_MIN so dense
-	// levels scroll sideways instead of squeezing; right pad keeps the last
-	// 74px grid column inside the scroll viewport (chart margin + half column)
-	const DX_MIN = 12, RIGHT_PAD = 72, SCROLL_PAD = 16;
+	const geometry = { left: 48, dx: 12, width: 1000, height: 456, colW: 74 };
+	// stretch to the available width, but never tighter than the grid needs:
+	// DX_MIN for readability, and the per-point slider row width so columns
+	// never overlap (dense levels scroll sideways instead of squeezing)
+	const DX_MIN = 12, SCROLL_PAD = 16, CHART_PAD = 32;
+	const SLIDER_W = 20, SLIDER_GAP = 3, COL_SLACK = 8; // match style.css controls
 	let session = null;
 	let low = -1, high = 1, influenceMax = 3;
 	const top = 20, plotHeight = 250, lowerTop = 310, lowerHeight = 116;
+
+	function columnWidth(s) {
+		let perPoint = 0;
+		const counts = new Map();
+		for (const control of s.controls) {
+			const n = (counts.get(control.x) || 0) + 1;
+			counts.set(control.x, n);
+			if (n > perPoint) perPoint = n;
+		}
+		return perPoint * SLIDER_W + (perPoint - 1) * SLIDER_GAP + COL_SLACK;
+	}
+
+	function pointGap(points) {
+		let gap = 0;
+		for (let i = 1; i < points.length; i++) {
+			const g = points[i] - points[i - 1];
+			if (!gap || g < gap) gap = g;
+		}
+		return gap || 1;
+	}
 	function configure(s) {
 		session = s;
 		low = Infinity; high = -Infinity; influenceMax = 3;
@@ -29,9 +50,11 @@ function playgroundChart(root, onActive, onResize) {
 	}
 	function resize() {
 		if (!session) return;
-		const avail = Math.max(0, viewport.clientWidth - SCROLL_PAD - geometry.left - RIGHT_PAD);
-		geometry.dx = Math.max(DX_MIN, avail / (session.N - 1));
-		geometry.width = Math.ceil(geometry.left + (session.N - 1) * geometry.dx + RIGHT_PAD);
+		geometry.colW = columnWidth(session);
+		const rightPad = Math.ceil(geometry.colW / 2) + CHART_PAD;
+		const avail = Math.max(0, viewport.clientWidth - SCROLL_PAD - geometry.left - rightPad);
+		geometry.dx = Math.max(DX_MIN, geometry.colW / pointGap(session.points), avail / (session.N - 1));
+		geometry.width = Math.ceil(geometry.left + (session.N - 1) * geometry.dx + rightPad);
 		const ratio = window.devicePixelRatio || 1;
 		canvas.width = Math.round(geometry.width * ratio);
 		canvas.height = Math.round(geometry.height * ratio);
