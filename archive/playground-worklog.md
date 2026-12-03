@@ -1,13 +1,26 @@
 # Playground worklog
 
+## engine.2 — shared 1-e spine
+- changed: `playground/engines/e1e.js` — feature; adapter over the real 1-e rng/sim/level/solver/skin-debug: flat controls (4 per point, 1-based types mapped to 0-based), availability from unlock windows, evaluate via levelApplyAll, fit drives solverBest/solverHumanPoint point-wise with yields.
+- changed: `index.html`, `playground/registry.js` — feature; load 1-e native sources and the adapter, third catalogue entry.
+- changed: `playground/test/load.js`, `test/contract.js`, `test/browser.js` — validation; 1-e contract section (determinism, witness replay, 7 masks, human, causality, cooperative yields, witness guard) and browser engine-switch section.
+- changed: `playground/contract.md` — 1-e semantics: flat mapping, unlock windows, point-wise solver, experimental evidence, no subpoints.
+- audit: 1-e call graph (rng/sim/level/solver/skin + turn helpers) — turn helpers are debug progression UI, not level math; classic-script global-name VM audit clean (only the pre-existing byte-identical mulberry32 duplicate).
+- validation: `npm test` pass — contract sessions=337 fits=114 max_generation_ms=435.0 max_fit_ms=1938.4 (worst fit is the 1-b contract-only sparse sweep cap); browser 1-e section, page_errors=0 external_requests=0.
+- decision: subpoints not offered — 1-e's 3rd type is a damp+trim pair and the native solver enforces availability only through unlock windows, so the 30% mask cannot be enforced during enumeration without changing the prototype.
+- decision: base mode 'flat' (prototype toolbar default); fit re-quantizes Float32 ctrl-buffer reads through the prototype's ctrlValue/ctrlSteps so grid values stay in range.
+- decision: human strategy drives the native playthrough over all open types (the prototype solver has no mask); the UI offers it with the full mask only.
+- pitfalls: Float32Array control buffers read back with float32 noise (0.3 → 0.3000000119); re-quantize on copy-back. full note in findings.
+- next: engine.3 — experimental alternatives (1-c A/B/C, qwen), one at a time with contract tests.
+
 ## gui.2 — full-width chart fitting
-- changed: `playground/gui-chart.js` — fix; chart dx stretches to the viewport width (DX_MIN floor only, no dx cap), right pad now covers half a 74px grid column so the last column fits.
-- changed: `playground/test/browser.js` — validation; responsive width expectation 1796px → 1836px at a 390px viewport.
-- changed: `findings-pitfalls-skills.md` — note on sampling-density-tuned caps and half-column right padding.
-- validation: `npm test` pass — contract sessions=322 fits=106 max_generation_ms=400.9 max_fit_ms=1547.5; browser responsive=1, page_errors=0 external_requests=0.
-- measurement: 1440px viewport — 1-a canvas 1358px, column spacing 113px (was 300px / 20px, columns overlapping); 1-b 12pts 1358px, 24pts 1836px scrolling as designed.
-- decision: no dx cap — the 20px cap was tuned for 1-b's dense N=48…144 and crushed 1-a's N=12 into a 300px sliver; fill the viewport, floor at DX_MIN, let dense levels scroll.
-- pitfalls: a spacing cap tuned for one engine's sample density breaks another engine's layout; the right pad must include half a grid column, or the last column overflows the scroll viewport. full note in findings.
+- changed: `playground/gui-chart.js` — fix; chart dx stretches to the viewport width, floored by DX_MIN and by the per-point slider-row width (colW / point gap) so columns never overlap; right pad = half colW + chart margin. `playground/gui-grid.js` — columns take the geometry colW.
+- changed: `playground/test/browser.js` — validation; responsive width expectation 1796px → 1881px at a 390px viewport.
+- changed: `findings-pitfalls-skills.md` — note on sampling-density-tuned caps and column-width floors.
+- validation: `npm test` pass — contract sessions=337 fits=114 max_generation_ms=435.0 max_fit_ms=1938.4; browser responsive=1, page_errors=0 external_requests=0.
+- measurement: 1440px viewport — 1-a canvas 1358px, column spacing 113px (was 300px / 20px, columns overlapping); 1-b 12pts 1358px, 24pts 1881px; 1-e (4 controls/point) 2360px, columns 97px with 8px slider gaps, scrolling as designed.
+- decision: no dx cap — the 20px cap was tuned for 1-b's dense N=48…144 and crushed 1-a's N=12 into a 300px sliver; fill the viewport, floor at DX_MIN and the column width, let dense levels scroll.
+- pitfalls: a spacing cap tuned for one engine's sample density breaks another engine's layout; the spacing floor must come from the per-point control count, not a fixed constant, or multi-control engines' sliders collide. full note in findings.
 - next: engine.2 — audit the 1-e dependency call graph (rng/sim/skin/solver/level) and adapt multichannel controls behind the flat contract.
 
 ## engine.1 — 1-a adapter and engine switching
