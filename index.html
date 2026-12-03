@@ -1,11 +1,91 @@
-<!DOCTYPE html>
+<!doctype html>
+<!-- owns: playground shell and classic-script load order
+edit for: static structure and engine dependency loading -->
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>/title>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Curve playground · Iris / Lumi</title>
+	<link rel="stylesheet" href="playground/style.css">
 </head>
 <body>
-<canvas id="canv"></canvas>
+	<main id="pg-shell">
+		<header class="pg-heading">
+			<div><p class="eyebrow">IRIS / LUMI <span>— MECHANICS LAB</span></p><h1>Curve playground</h1></div>
+			<a href="prototype/1/1-b/index.html">Original 1-b ↗</a>
+		</header>
+		<p class="pg-lead">Move the sliders until the colored curve meets the dark target. Every adjustment affects only its point and the future.</p>
+		<fieldset class="pg-controls" data-ui="controls">
+			<legend class="sr-only">Level and solver controls</legend>
+			<div class="pg-toolbar pg-config">
+				<label>Engine <select data-ui="engine" aria-label="Engine"></select></label>
+				<label>Seed <input data-ui="seed" aria-label="Seed" type="number" min="0" max="4294967295" step="1"></label>
+				<label>Stage <select data-ui="stage" aria-label="Stage"><option value="1">1st only</option><option value="2">1st + 2nd</option><option value="3" selected>1st + 2nd + 3rd</option></select></label>
+				<label>Task <select data-ui="task" aria-label="Task"><option value="curve">Curve</option><option value="line">Straight line</option></select></label>
+				<label>Adjustments <select data-ui="points" aria-label="Adjustment points"><option>8</option><option selected>12</option><option>16</option><option>24</option></select></label>
+				<label class="pg-check"><input type="checkbox" data-ui="subpoints"> 3rd at 30%</label>
+			</div>
+			<div class="pg-toolbar pg-actions">
+				<button type="button" data-action="new" class="primary">New level</button>
+				<button type="button" data-action="reset">Reset</button>
+				<button type="button" data-action="reveal" data-ui="reveal" aria-pressed="false">Show solution</button>
+				<button type="button" data-action="apply" data-ui="apply" hidden>Apply solution</button>
+				<span class="pg-divider"></span><span class="pg-auto-label">Auto <small>best-effort</small></span>
+				<div class="pg-auto-group" role="group" aria-label="Auto-fit by adjustment type">
+					<button type="button" data-action="fit" data-mask="1">1st</button>
+					<button type="button" data-action="fit" data-mask="2">2nd</button>
+					<button type="button" data-action="fit" data-mask="4">3rd</button>
+					<button type="button" data-action="fit" data-mask="3">1st+2nd</button>
+					<button type="button" data-action="fit" data-mask="5">1st+3rd</button>
+					<button type="button" data-action="fit" data-mask="6">2nd+3rd</button>
+					<button type="button" data-action="fit" data-mask="7">All</button>
+					<button type="button" data-action="fit" data-mask="7" data-strategy="human">Human-like</button>
+				</div>
+			</div>
+		</fieldset>
+		<p class="pg-description" data-ui="description"></p>
+		<div class="pg-stats" aria-live="polite" aria-atomic="true">
+			<span>max |Δ| <b class="num" data-ui="max">—</b></span>
+			<span>RMS <b class="num" data-ui="rms">—</b></span>
+			<span>Matched <b class="num" data-ui="matched">—</b></span>
+			<span class="pg-win" data-ui="win"></span>
+		</div>
+		<section id="pg-plot" class="pg-plot" aria-label="Curve chart and adjustments">
+			<div class="pg-legend">
+				<span class="pg-target-key">Target</span><span class="pg-result-key">Current · loss color</span>
+				<label><input type="checkbox" checked data-visibility="base"> Base</label>
+				<label class="type-1"><input type="checkbox" checked data-influence="0"><span>1st</span></label>
+				<label class="type-2"><input type="checkbox" checked data-influence="1"><span>2nd</span></label>
+				<label class="type-3"><input type="checkbox" checked data-influence="2"><span>3rd</span></label>
+				<label><input type="checkbox" checked data-visibility="delta"> Δ bars</label>
+			</div>
+			<div class="pg-scroll">
+				<canvas role="img" aria-label="Target, current curve, local error and adjustment influences. Exact values appear in the point readout and slider columns."></canvas>
+				<div id="pg-grid" class="pg-grid"></div>
+			</div>
+			<div class="pg-readout"><output class="num" data-readout></output><span data-clipped></span></div>
+		</section>
+		<div class="pg-underplot"><p>↑↓ one step · PgUp/PgDn three · Home/End limits · 0 or double-click resets<br><span>Numbers under x are local Δ. Slider numbers are control values. Black ticks show the revealed solution.</span></p><span class="pg-loss-scale">|Δ| <i></i> within tolerance → 3+</span></div>
+		<section class="pg-evidence" aria-label="Level evidence">
+			<span class="pg-evidence-tag" data-ui="evidence"></span><p data-ui="evidence-detail"></p>
+		</section>
+		<p class="pg-message" data-ui="message" role="status"></p>
+		<details class="pg-help"><summary>How the adjustments work</summary>
+			<p>1st gives an immediate impulse that decays quickly, leaving a small permanent shift. 2nd adds slope and a wave that grows into the future. 3rd damps the wave arriving from earlier points; it does not remove the slope or filter the wave born at its own point.</p>
+			<p>There are six samples per adjustment point. All samples must be within tolerance, not just the points with sliders. “3rd at 30%” retains a seeded selection of filter controls and builds a reachable target from that selection. Changing level options starts a fresh puzzle.</p>
+			<p>Auto-fit searches from zero without reading the stored solution. Human-like uses a left-to-right search over each segment; the other buttons also refine the whole curve. These are best-effort searches, not proofs that a failed fit is impossible.</p>
+		</details>
+	</main>
+	<script src="prototype/1/1-b/src/game/model.js"></script>
+	<script src="playground/colors.js"></script>
+	<script src="playground/subpoints.js"></script>
+	<script src="playground/engines/e1b.js"></script>
+	<script src="playground/registry.js"></script>
+	<script src="playground/gui-slider.js"></script>
+	<script src="playground/gui-chart.js"></script>
+	<script src="playground/gui-grid.js"></script>
+	<script src="playground/gui-toolbar.js"></script>
+	<script src="playground/session.js"></script>
+	<script src="playground/main.js"></script>
 </body>
 </html>

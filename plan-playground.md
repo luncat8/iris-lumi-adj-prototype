@@ -1,163 +1,172 @@
-# plan-playground — best-of switchable engine playground
+# plan-playground — switchable curve laboratory
 
-## 1. goal
+## 1. Goal and boundaries
 
-A single page at the repo root that lets us switch between the candidate curve engines
-(1-a, 1-b, 1-c A/B/C, 1-e, 2-qwen, 2-claude) and play/compare them on the same
-curve-matching task, behind one shared GUI built from the best bits of each prototype.
+A root `index.html`, opened directly with `file://`, compares curve engines behind a
+shared GUI. Start with **1-b's layout, wave/filter math and sparse adjustment points**.
+Keep the original prototypes runnable. Use classic scripts, local assets and no build.
+1-e remains the shared simulation source for future gameplay skins, not the mandatory
+first playground engine. The comparison GUI is not a skin renderer.
 
-It must stay compatible with the next development step (implementing gameplay example
-skins — gold/photo/petri/lumi — on 1-e): the playground never forks 1-e's engine, and
-its GUI is engine-agnostic and separate from the skin layer.
+## 2. Review decisions
 
-## 2. principles (from the request)
+- **1-b first:** preserve the aligned chart / influence panel / grouped vertical sliders,
+  stage selector, curve/line tasks, seed, ghost solution and keyboard interaction.
+- **Evidence is not a boolean.** A successful heuristic is a witness, not a proof of
+  impossibility or uniqueness. 1-e's historical solver/human rates are experimental
+  evidence only. 1-b proves rejection of **① alone and ①+②**, not every pair:
+  it does not establish that ①+③ or ②+③ are impossible, or a unique solution.
+- **Proofs belong to the current target and configuration.** Read `complete` and `found`
+  from actual searches, including the generator's capped/fallback result. A node cap
+  means unknown, never impossible. No engine-wide green “needs all 3” badge.
+- **Sparse controls must precede target construction.** Mask the solution, then simulate
+  it to build the target/base pair. Recompute evidence for that target; never retain
+  the old proof after changing the witness. All editable and automatic paths honor
+  the same availability. Turning sparsity on creates a new puzzle and resets play.
+- **Native tasks, honest comparisons:** equal seeds reproduce each engine's own puzzle,
+  not identical targets or difficulty across different spaces. A common externally
+  supplied target is a separate experiment and carries no generation guarantee.
+- **Define the numbers:** each slider shows its signed control value in its type color.
+  Each adjustment column shows signed `current − target` at its x in loss color.
+  Do not call local residual a slider's contribution: filters interact nonlinearly.
+- **Load order belongs to HTML.** Adapters do not dynamically inject scripts. Share real
+  sources where classic-script globals are compatible; audit names before loading
+  additional prototypes. Do not blindly concatenate colliding `main`/`state` globals.
 
-- **Switchable engines.** One `<select>` swaps the active engine; the same chart +
-  slider grid + toolbar drive all of them.
-- **Not every engine must be 100% verifiable.** Each engine carries a `verifiable` flag
-  and a one-line `diligence` note. Engines without a formal proof are kept *to play and
-  compare* — we never claim a non-certified engine is uniquely solvable. When a config
-  (e.g. subpoints) defeats the proof, the badge flips to "not guaranteed for current config".
-- **One shared GUI, best-of.** Base layout/GUI from 1-b (wave feel, slider+chart layout);
-  add 1-a's color-loss numbers beside sliders and its per-point numeric readout (e.g. the
-  x=0 → −1.5 marker); 1-c's per-point loss color bars; 2-claude's compact buttons + clean
-  palette; 1-e's full auto-solve suite.
-- **Subpoints (from 1-b idea).** Adjustments need not exist at every x. Each engine keeps
-  its natural unlock windows; a "subpoints" toggle randomly disables the 3rd-adj at ~70% of
-  its window points (only ~30% usable), seeded per level so it is reproducible.
-- **1-e is the spine.** The playground's 1-e adapter loads 1-e's *real* sim/solver/level
-  modules; the other adapters wrap their prototypes behind a common contract and are
-  explicitly experimental. Non-certified engines are retained on purpose: a given game
-  example (petri's 3-channel feel, lumi's breeding, …) may fit one engine's math better,
-  and the playground is where we discover that.
+## 3. Engine/session boundary
 
-## 3. common engine contract (what makes them switchable)
+The stable interface is specified in `playground/contract.md`.
 
-Every engine is wrapped by an adapter exposing:
+- Engine: `id`, `title`, `description`, option capabilities, `create(seed, options)`,
+  `evaluate(session)`, asynchronous `fit(session, mask, strategy, yieldControl)`.
+- Session: `N`, `base`, `target`, `result`, three influence buffers, `tolerance`,
+  point positions, flat control descriptors, known witness and scoped evidence.
+- Each control has an id, type index 0–2, x position, min/max/step, enabled flag,
+  current value and witness value. Flat descriptors accommodate multiple channels
+  at the same x without imposing 1-b's K×3 representation on 1-e skins.
+- Masks are **bitsets**: 1=①, 2=②, 4=③; combinations 3,5,6,7.
+- Evaluate writes preallocated buffers. Fitting mutates control values, clears types
+  outside the mask, skips locked controls and never reads the witness. The controller
+  awaits completion; an optional scheduler callback yields between bounded search chunks
+  so large levels stay responsive under `file://`. “Human-like”
+  means an engine-labelled heuristic, not proof of playability. Unsupported options
+  and fit strategies are disabled, never silently emulated.
+- Session/controller owns selection, visibility, reset, witness reveal/apply and actions;
+  GUI files receive data and callbacks, not prototype state.
 
-```
-Engine = {
-  id, title,
-  verifiable: bool,            // has a formal/experimental proof of "needs all 3 types"
-  diligence: string,           // one line: how the solvable-uniquely claim was (or wasn't) made
-  N,                           // number of points
-  types: ['1st','2nd','3rd'],
-  // per type: range, step, and an availability fn point->bool (window + subpoints)
-  controls: {
-    '1st':  { min, max, step, avail(x) },
-    '2nd':  { ... },
-    '3rd':  { ... },
-  },
-  baseModes: ['flat','random'],
-  generate(seed, opts) -> { base, target, solution, checks? },   // checks optional
-  evaluate(controls, base) -> { result:[..], infl?:{c1,c2,c3} },
-  autoFit(mask, target, base) -> controls,   // mask in {1,2,3}; best-effort for some
-  lossColor(err) -> css color,               // shared util; engine may override tol
-}
-```
+## 4. Shared GUI
 
-- `autoFit` may be heuristic (2-qwen, 2-claude, 1-c) or solver-based (1-a checks, 1-b prove,
-  1-e solver). The toolbar shows the same buttons for every engine; for non-verifiable ones
-  they are labelled "best-effort".
-- `avail(x)` lets 1-b keep its sparse S-spaced points and lets subpoints cut the 3rd to 30%.
+- **Toolbar:** compact new/reset/reveal/apply; engine, seed (apply on commit), stage,
+  curve/line task and point count where supported; seeded “③ at 30%” toggle.
+  New level randomizes the seed; other options preserve it. All generation changes
+  clear sliders, selection, solution reveal and old solver messages.
+- **Auto:** `[①][②][③][①+②][①+③][②+③][all][human-like]`; explicitly best-effort.
+  Report actual max error after fitting, not “solved” merely because the solver returned.
+- **Main plot:** neutral target, dashed base, loss-colored current curve and error fill.
+  Fixed per-level axes prevent moving scales while adjusting; out-of-view results are
+  visibly reported. Pointer/keyboard column selection gives numeric x/target/current/Δ.
+- **Influence panel:** ① impulse, ② unfiltered wave/trend, ③ filter correction in 1-b;
+  each engine supplies meaningful labels. Toggle each influence, base and residual bars.
+- **Grid:** three vertical controls per adjustment x, aligned with both plots in one
+  horizontal scroller. Locked cells are grey, removed from tab order and labelled.
+  Ghost markers preview the witness without applying it. Arrows change one step,
+  PageUp/Down three, Home/End extrema, 0/Delete/Backspace or double-click resets.
+- **Loss:** signed local residual beside each x and colored per-sample bars. Color is
+  redundant with numbers; loss green only when strictly inside the engine tolerance.
+- Responsive page; chart and grid retain readable spacing via shared horizontal scroll.
+  No fetch, external font or server dependency.
 
-## 4. file layout (root; classic scripts; file://-friendly; no build)
+## 5. Subpoints
 
-```
-index.html                     playground host: engine <select>, toolbar, chart, grid, badge
-playground/
-  contract.md                  the Engine contract (section 3) as a stable spec
-  registry.js                  engine list + load order; owns the active-engine switch
-  colors.js                    loss palette (from 2-claude) + tol-based lossColor
-  subpoints.js                 availability-mask generator (3rd @ random 30%); seeded
-  gui-chart.js                 canvas: target/current + influence lines + per-point loss bars
-  gui-grid.js                  slider columns; locked cells; 1-a color-loss numbers beside each
-  gui-toolbar.js               compact buttons (2-claude) + auto suite (1-e) + engine/seed/badge
-  main.js                      composer: $, shared state, boot tail, wires engine <-> gui
-  engines/
-    e1e.js                     adapter -> loads prototype/1/1-e sim+solver+level (real modules)
-    e1a.js                     adapter -> prototype/1/1-a model+generator
-    e1b.js                     adapter -> prototype/1/1-b model (prove/makeLevel)
-    e1c.js                     adapter -> prototype/1/1-c models A/B/C (3 registry entries)
-    eqwen.js                   adapter -> prototype/1/2-qwen-3.8-max game.js
-    eclaude.js                 adapter -> 2-claude-opus-5.5-low.html (extracted script)
-```
+Construct an independently seeded Fisher–Yates shuffle of naturally eligible ③ points;
+retain `max(1, round(0.3 * eligibleCount))` (zero if empty). Other stages/types are
+unchanged. Same seed/point count gives the same mask, independent of generator retries.
+For 1-b generate the native witness, zero disabled filters and re-simulate; curve mode
+retains base, line mode retains the straight target and derives base. Re-run the two
+subset proofs. They remain mathematically applicable because both exclude ③ anyway,
+but their outcomes may differ for the new target. A reachable witness remains available
+regardless of proof status; sparse levels need not satisfy any subset rejection gate.
 
-Load order in index.html: colors, subpoints, each engine adapter, gui-*, registry, main.
-All classic `<script>` tags; each file keeps the AGENTS header; `module.exports` guard kept
-so adapters can still be node-tested. No new globals that collide with element ids.
+## 6. Ownership and integration
 
-## 5. GUI composition (best-of)
+`index.html` declares real prototype sources before adapters, GUI and composer.
 
-- **Chart (gui-chart.js):** target line + current line (color-coded by loss per segment);
-  toggleable influence lines c1/c2/c3; a thin loss bar under each x (1-c idea). Clean palette
-  from 2-claude (target neutral, current blue, 1st/2nd/3rd distinct, green→yellow→red loss).
-  Per-point numeric readout (1-a's x=0 → −1.5 style labels) on hover/selection.
-- **Slider grid (gui-grid.js):** one column per x, rows = 1st/2nd/3rd. Locked / out-of-window
-  / subpoint-disabled cells greyed and uneditable (1-b style). Beside each editable slider, a
-  small signed color-loss number (1-a idea) showing that control's contribution to |err| at x.
-- **Toolbar (gui-toolbar.js):** compact buttons (2-claude): new, reset, show solution. Auto-solve
-  suite from 1-e: `[1st][2nd][3rd][1+2][1+3][2+3][all][human-like]`. Engine `<select>`, seed
-  field, base-mode toggle, subpoints toggle, and a **verifiability badge** (green "certified:
-  needs all 3" / amber "best-effort, not guaranteed").
-- **Badge** text comes from `engine.diligence`.
+| File | Owns / edit for |
+|---|---|
+| playground/main.js | composition and boot wiring only |
+| playground/session.js | active engine/session, user actions, render orchestration |
+| playground/registry.js | available engine descriptors and lookup |
+| playground/colors.js | shared loss/type palette and signed-number display |
+| playground/subpoints.js | deterministic eligible-point mask |
+| playground/engines/e1b.js | native 1-b adapter, evidence, constrained fitting |
+| playground/gui-chart.js | canvas geometry, scales, selection and numeric readout |
+| playground/gui-grid.js | aligned control columns and in-place updates |
+| playground/gui-slider.js | accessible stepped vertical input and ghost marker |
+| playground/gui-toolbar.js | toolbar refs/events, stats and evidence display |
+| playground/style.css | root page layout, palette and controls |
+| playground/test/* | contract/numerical and browser interaction tests |
 
-## 6. subpoints spec
+Later adapters have their own owners (`e1a.js`, `e1e.js`, `e1c.js`, `eqwen.js`). The
+registry contains runnable entries only. 1-c A/B/C are separate entries. 2-claude's
+palette/button design is a reference; extract its engine only if its dynamics provide
+useful differences, not merely to fill a menu.
 
-- Toggle in toolbar. When on, for the 3rd type only: take its availability set (window), shuffle
-  by level seed, keep the first ~30% as usable, mark the rest disabled. Reproducible: same seed
-  → same disabled points.
-- Generalize: `controls['3rd'].avail(x)` returns false for disabled points. The grid shows them
-  locked; autoFit skips them; evaluate is unchanged (control stays 0 there).
-- Effect on verifiability: for certified engines this defeats the proof, so badge →
-  "not guaranteed for current config (subpoints on)". Non-certified engines unaffected in labelling.
-- Why: matches "some adjustments may not be available each point" and 1-b's subpoints idea; also
-  makes 3rd feel like a scarce resource (good for later gameplay).
+For 1-e load actual rng/sim/skin/solver/level dependencies, after checking their call
+graph (including turn/control helpers). Do not assume a minimal fake `game` suffices.
+The adapter flattens controls and translates session buffers, but never copies the
+simulation. Gold/photo/petri/lumi remain in 1-e's own skin and turn-flow layer.
 
-## 7. compatibility with next development (skins)
+## 7. Delivery milestones
 
-- The playground is a **debug/comparison tool**, separate from the **game** (1-e skins). They
-  share only 1-e's engine source via e1e.js (which `<script src>`s the real sim/solver/level).
-  Improvements to 1-e's engine automatically appear in the playground.
-- The playground GUI is NOT the skin renderer. When gameplay skins (gold/photo/petri/lumi) are
-  built per plan 1.1 / 1.3 / 1.4 / 1.5, they live in 1-e/ and run under 1-e's own turn flow;
-  the playground can later add a "skin" column that points e1e at a skin, but that is optional
-  future work and not required for this plan.
-- Other engines (1-a/b/c/qwen/claude) are alternatives kept for comparison only; none of them
-  block skin work.
+### gui.1 — playable 1-b vertical slice
 
-## 8. implementation steps (one file per commit; classic scripts)
+Root host, registry with 1-b, shared session contract, full 1-b-style chart/grid,
+local residual readouts, ghost/apply solution, stages, seeds, task modes, all subset
+fits and human-like sequential search. Seeded 30% filter availability is enforced at
+construction and fitting. Proof text states precisely which subsets were searched.
+Original prototype files are unchanged.
 
-1. `playground/contract.md` + `colors.js` + `subpoints.js` (pure, no DOM deps). L0 node --check.
-2. `engines/e1e.js`: wrap 1-e's real modules (load only sim.js, solver.js, level.js, rng.js,
-   skin-debug.js — NOT the gui files). Build a minimal `game` object, reuse `levelStart` /
-   `levelApplyAll` / `solverAuto` / `solverHuman`. Smoke in node if feasible.
-3. `gui-chart.js`, `gui-grid.js`, `gui-toolbar.js`, `registry.js`, `main.js`, `index.html` —
-   first visual with 1-e only. Manual pass: switch types, auto buttons, loss colors, show solution.
-4. Add `e1a.js`, `e1b.js`, `e1c.js`, `eqwen.js`, `eclaude.js` one at a time; each passes an L1
-   smoke (boot + new level + each auto button, no throw) before the next.
-5. Subpoints toggle: wire into registry + grid + badge. Verify reproducible per seed.
-6. Badge/diligence strings per engine; mark non-certified.
-7. Worklog + findings entry; update root README run instructions.
+### engine.1 — second engine and switching
 
-## 9. engine roles & diligence (proposed)
+Add 1-a behind the same contract; make changing engines dispose the old session and
+rebuild controls/scales. Validate differing ranges/windows and deterministic round trips.
+This is the gate proving the abstraction with a genuinely different stabilizer model.
 
-| engine | role in playground | verifiable | diligence |
-|---|---|---|---|
-| 1-e | spine; canonical, most up to date; full auto suite + human-like | yes | solver + human experiments (solvable=0.94, human=0.88) |
-| 1-b | preferred feel/math + base GUI; sparse S-spaced points | yes | exhaustive DFS proof (only-1 & 1+2 proven impossible; all-3 solvable) |
-| 1-a | optional engine; strong stabilizer type-3; color-loss numbers | partial | heuristic checks (only-1 / 1+2 / 1+3), not a formal proof |
-| 1-c·A / ·B / ·C | three comparison engines (additive / damping / precision) | no | design harness; no certification |
-| 2-qwen | new engine to compare; long N=40 windowed | no | best-effort auto-fit filter, not certified |
-| 2-claude | compact buttons + clean palette reference | no | best-effort auto-fit, not certified |
+### engine.2 — shared 1-e spine
 
-## 10. open questions / decisions to confirm
+Audit and load real dependencies; adapt multichannel controls and native auto/human
+solvers. Retain experimental evidence wording. Run native sim smoke and relevant DOM
+smoke if shared sources change. Skins remain independent.
 
-- **Load 1-e's real modules vs copy:** recommend `<script src>` the real files so engine work
-  stays shared (no fork). Confirm.
-- **1-c as 3 engines or 1 sub-menu:** recommend 3 registry entries (1-c·A, 1-c·B, 1-c·C) so they
-  compare on equal footing.
-- **Subpoints scope:** 3rd-only for now (as requested); later extend per-type if a game wants it.
-- **Root index.html vs subfolder:** root as requested; prototypes stay under prototype/ untouched.
-- **Badge wording:** "certified (exhaustive proof)" for 1-b, "certified (solver+human experiments)"
-  for 1-e, "heuristic checks" for 1-a, "best-effort, not certified" for 1-c/qwen/claude.
+### engine.3 — experimental alternatives
+
+Add 1-c A/B/C and qwen one at a time with contract tests. Compare measured behavior
+before spending effort on a claude extraction. Display unsupported capabilities honestly.
+
+## 8. Validation and acceptance
+
+L0: `node --check` on changed JS at edit checkpoints.
+L1: numerical tests for native/adapted equivalence, deterministic levels/masks, exact
+witness replay, finite buffers, future-only effects, all seven masks and human fits,
+locked controls zero on every path, and evidence statuses (capped/found/rejected).
+L2 at root handoff: all playground tests plus browser smoke loaded from root HTML,
+including keyboard and pointer adjustment, disabled state, reset/reveal/apply, seeds,
+stages/modes/sparsity, repeated generation, resize and page errors. Derive script order
+from HTML so tests catch missing files, global collisions and boot regressions.
+Keep test dependencies development-only; runtime remains build-free.
+
+Manual pass list:
+- Wave shape and grouping remain recognizable from 1-b; curves and sliders align at
+  wide/narrow widths and after horizontal scrolling; numeric readout matches the plot.
+- Drag is continuous without DOM replacement or lost focus/capture; touch scroll remains
+  usable outside slider tracks; keyboard limits, ghost markers and locked styling work.
+- Influence labels match the active engine; fixed-scale clipping is clearly signalled.
+- Applying the witness matches all samples; reset changes no target; regenerating the
+  same config replays target and sparse mask. Old evidence/messages never leak levels.
+- Test direct `file://` boot without network; test served preview too. Time bounded
+  generation/fitting over multiple seeds. Yield between bounded segments/refinement
+  sweeps; if an individual chunk still blocks noticeably, move expensive jobs to an
+  engine-owned worker rather than hiding a spinner over an unbounded search.
+
+Process evidence and partial delivery status belong in `archive/playground-worklog.md`,
+not this standalone design or in-game help.

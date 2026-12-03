@@ -1,6 +1,7 @@
+# Iris / Lumi curve playground
 
-prototype of main meta-game mechanics for iris-lumi game.
-
-run: open index.html in a browser.
-
-
+Open `index.html` directly in a browser; no install, build or internet needed.
+Optional server: `python3 -m http.server 3000 --bind 0.0.0.0`.
+Original prototypes are under `prototype/1/`.
+Tests: Node 22.17+ (22/24/26+) on Linux, `npm ci && npm test`.
+For another platform, set `CHROMIUM_PATH` to a local Chrome/Chromium executable.

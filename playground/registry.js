@@ -1,0 +1,8 @@
+// owns: runnable engine catalogue
+// edit for: adding validated engine adapters
+
+function playgroundEngines() {
+	return [playground1b];
+}
+
+if (typeof module !== 'undefined') module.exports = { playgroundEngines };

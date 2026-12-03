@@ -51,8 +51,16 @@ getObj().data().action()
 - relevance is decided from head -12. never read a full file just to learn what it is.
 
 - keep this map updated when ownership changes:
-	main.js — owns boot/wiring only. edit for load order, boot, wiring.
-	ui.js — owns <ui concern>. edit for <ui changes>.
+	playground/main.js — composition and boot wiring; index.html owns script order.
+	playground/session.js — active session, user actions, render orchestration.
+	playground/registry.js — runnable engine catalogue.
+	playground/engines/e1b.js — native 1-b adapter, evidence, availability-aware search.
+	playground/colors.js / subpoints.js — numeric palette / seeded availability masks.
+	playground/gui-chart.js — canvas, scales, geometry and point readout.
+	playground/gui-grid.js / gui-slider.js — aligned columns / stepped input and ghosts.
+	playground/gui-toolbar.js — toolbar events, options, stats and evidence.
+	playground/style.css — root layout and control appearance.
+	playground/test/ — HTML-derived VM contract tests and real-browser smoke.
 - new code goes to its owner, never appended "because the file is already there". no owner exists -> new file + header + map entry.
 - Keep files under ~600 lines where practical. Go beyond that only with a reason
 - moves are pure moves: contiguous ranges, snap to enclosing declarations, no behavior change.
@@ -122,10 +130,9 @@ getObj().data().action()
 
 ## current workstream
 
-[rewritten each phase, never accumulated. only constraints that matter right now. delete lines that stopped mattering.]
-
-e.g. splitting ui.js per plan 0.4: dom_smoke after each move, benches at end only.
-e.g. experiment loader derives scripts from index.html and runs them in one VM context.
+Root playground: native prototype math is shared, not copied; original prototypes remain independent.
+Next engine adapter must pass the flat-control contract and audit classic-script global names before loading native sources.
+Validation: `npm test`; browser smoke supports `CHROMIUM_PATH` or an npm-packaged Linux headless browser.
 
 if something is not clear or you have better idea than draft - ask user with few variants, do not guess what user mean.
 
