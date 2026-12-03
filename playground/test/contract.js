@@ -201,6 +201,60 @@ async function run() {
 	await oneA.fit(synchronousA, 7, 'auto');
 	assert.ok(yieldsA >= 12);
 	assert.deepEqual(cooperativeA.controls.map(c => c.value), synchronousA.controls.map(c => c.value));
+	const oneE = api.engines['1-e'];
+	assert.equal(JSON.stringify(oneE.capabilities), JSON.stringify({ stages: false, tasks: ['curve'], pointCounts: [24], subpoints: false, human: true }));
+	assert.equal(api.oneEEvidence().kind, 'witness');
+	assert.match(api.oneEEvidence().detail, /experimental measurements, not certification/);
+	for (const seed of [0, 19, 20261203, 4294967295]) {
+		const config = { points: 24, stage: 3, task: 'curve', subpoints: false };
+		const s = create(seed, config, oneE);
+		assert.equal(snapshot(s), snapshot(oneE.create(seed, config)));
+		validate(s);
+		witness(s, 1e-10, oneE);
+		assert.equal(s.evidence.kind, 'witness');
+	}
+	for (const mask of [1, 2, 4, 3, 5, 6, 7]) {
+		const s = create(71, { points: 24, stage: 3, task: 'curve', subpoints: false }, oneE);
+		const targetBefore = values(s.target);
+		for (const control of s.controls) control.value = control.solution;
+		const start = performance.now();
+		await oneE.fit(s, mask, 'auto');
+		maximumFitMs = Math.max(maximumFitMs, performance.now() - start);
+		fits++;
+		oneE.evaluate(s); validate(s, mask);
+		assert.deepEqual(values(s.target), targetBefore);
+		const fitted = s.controls.map(c => c.value);
+		for (const control of s.controls) control.value = 0;
+		await oneE.fit(s, mask, 'auto');
+		assert.deepEqual(s.controls.map(c => c.value), fitted);
+	}
+	{
+		const s = create(71, { points: 24, stage: 3, task: 'curve', subpoints: false }, oneE);
+		await oneE.fit(s, 7, 'human'); fits++;
+		oneE.evaluate(s); validate(s);
+		for (const control of s.controls) Object.defineProperty(control, 'solution', { get() { throw new Error('Solver read stored witness'); } });
+		await oneE.fit(s, 7, 'auto');
+	}
+	{
+		const causal = create(3, { points: 24, stage: 3, task: 'curve', subpoints: false }, oneE);
+		causal.controls[1].value = 4;
+		oneE.evaluate(causal);
+		const before = values(causal.result);
+		causal.controls.find(control => control.x === 18 && control.type === 0).value = 5;
+		oneE.evaluate(causal);
+		for (let n = 0; n < 18; n++) assert.equal(causal.result[n], before[n]);
+		assert.ok(causal.result.some((value, n) => n >= 18 && Math.abs(value - before[n]) > 1e-6));
+	}
+	{
+		const config = { points: 24, stage: 3, task: 'curve', subpoints: false };
+		const cooperative = create(19, config, oneE);
+		const synchronous = create(19, config, oneE);
+		let yields = 0;
+		await oneE.fit(cooperative, 7, 'auto', async () => { yields++; });
+		await oneE.fit(synchronous, 7, 'auto');
+		assert.ok(yields >= 24);
+		assert.deepEqual(cooperative.controls.map(c => c.value), synchronous.controls.map(c => c.value));
+	}
 	const forward = create(20261203, options);
 	create(20261203, options, oneA);
 	const back = create(20261203, options);
