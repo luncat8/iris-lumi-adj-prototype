@@ -255,8 +255,81 @@ async function run() {
 		assert.ok(yields >= 24);
 		assert.deepEqual(cooperative.controls.map(c => c.value), synchronous.controls.map(c => c.value));
 	}
+	for (const [id, key] of [['1-cA', 'a'], ['1-cB', 'b'], ['1-cC', 'c']]) {
+		const engine = api.engines[id];
+		const model = api.oneCModels[key];
+		assert.equal(JSON.stringify(engine.capabilities), JSON.stringify({ stages: false, tasks: ['curve'], pointCounts: [16], subpoints: true, human: true }));
+		assert.equal(api.oneCEvidence().kind, 'witness');
+		assert.match(api.oneCEvidence().detail, /not a proof/);
+		for (const subpoints of [false, true]) for (const seed of [0, 19, 20261203, 4294967295]) {
+			const config = { points: 16, stage: 3, task: 'curve', subpoints };
+			const s = create(seed, config, engine);
+			assert.equal(snapshot(s), snapshot(engine.create(seed, config)));
+			validate(s);
+			for (let x = 0; x < 5; x++) assert.equal(s.controls[x * 3 + 1].enabled, false);
+			for (let x = 0; x < 9; x++) assert.equal(s.controls[x * 3 + 2].enabled, false);
+			const expected = subpoints ? Math.max(1, Math.round(7 * 0.3)) : 7;
+			assert.equal(s.controls.filter(control => control.type === 2 && control.enabled).length, expected);
+			const generated = api.oneCGenerate(model, new Float64Array(16), seed);
+			const masked = { a: Array.from(generated.controls.a), b: Array.from(generated.controls.b), c: Array.from(generated.controls.c) };
+			for (let x = 0; x < 16; x++) if (!s.controls[x * 3 + 2].enabled) masked.c[x] = 0;
+			close(s.target, model.compute(masked, new Float64Array(16)), 1e-12);
+			witness(s, 1e-10, engine);
+		}
+		const sparse = create(71, { points: 16, stage: 3, task: 'curve', subpoints: true }, engine);
+		const targetBefore = values(sparse.target);
+		for (const mask of [1, 2, 4, 3, 5, 6, 7]) {
+			for (const control of sparse.controls) control.value = control.solution;
+			const start = performance.now();
+			await engine.fit(sparse, mask, 'auto');
+			maximumFitMs = Math.max(maximumFitMs, performance.now() - start);
+			fits++;
+			engine.evaluate(sparse); validate(sparse, mask);
+			assert.deepEqual(values(sparse.target), targetBefore);
+			const fitted = sparse.controls.map(c => c.value);
+			for (const control of sparse.controls) control.value = 0;
+			await engine.fit(sparse, mask, 'auto');
+			assert.deepEqual(sparse.controls.map(c => c.value), fitted);
+		}
+		await engine.fit(sparse, 7, 'human'); fits++;
+		engine.evaluate(sparse); validate(sparse);
+		for (const control of sparse.controls) Object.defineProperty(control, 'solution', { get() { throw new Error('Solver read stored witness'); } });
+		await engine.fit(sparse, 7, 'auto');
+		{
+			const s = create(3, { points: 16, stage: 3, task: 'curve', subpoints: false }, engine);
+			const ctl = { a: new Float64Array(16), b: new Float64Array(16), c: new Float64Array(16) };
+			for (let i = 0; i < s.controls.length; i++) {
+				const control = s.controls[i];
+				control.value = control.enabled ? (i % 7) - 3 : 0;
+				ctl['abc'[control.type]][control.x] = control.value;
+			}
+			engine.evaluate(s); validate(s);
+			close(s.result, model.compute(ctl, s.base), 1e-12);
+		}
+		{
+			const causal = create(3, { points: 16, stage: 3, task: 'curve', subpoints: false }, engine);
+			causal.controls[1].value = 4;
+			engine.evaluate(causal);
+			const before = values(causal.result);
+			causal.controls.find(control => control.x === 10 && control.type === 0).value = 2;
+			engine.evaluate(causal);
+			for (let n = 0; n < 10; n++) assert.equal(causal.result[n], before[n]);
+			assert.ok(causal.result.some((value, n) => n >= 10 && Math.abs(value - before[n]) > 1e-6));
+		}
+		{
+			const config = { points: 16, stage: 3, task: 'curve', subpoints: false };
+			const cooperative = create(19, config, engine);
+			const synchronous = create(19, config, engine);
+			let yields = 0;
+			await engine.fit(cooperative, 7, 'auto', async () => { yields++; });
+			await engine.fit(synchronous, 7, 'auto');
+			assert.ok(yields >= 16);
+			assert.deepEqual(cooperative.controls.map(c => c.value), synchronous.controls.map(c => c.value));
+		}
+	}
 	const forward = create(20261203, options);
 	create(20261203, options, oneA);
+	create(20261203, { points: 16, stage: 3, task: 'curve', subpoints: false }, api.engines['1-cB']);
 	const back = create(20261203, options);
 	assert.equal(snapshot(forward), snapshot(back));
 	console.log(`contract_pass=1 sessions=${sessions} fits=${fits} max_generation_ms=${maximumGenerationMs.toFixed(1)} max_fit_ms=${maximumFitMs.toFixed(1)}`);
