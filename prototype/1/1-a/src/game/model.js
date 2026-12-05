@@ -10,9 +10,9 @@
 const N = 12;
 const TOL = 0.15; // |цель - результат| <= TOL → точка совпала
 
-const R1 = { min: -9, max: 9, step: 0.1 };
+const R1 = { min: -4, max: 4, step: 0.5 };
 const R2 = { min: -3, max: 3, step: 0.1 };
-const R3 = { min: 0, max: 1, step: 0.1 };
+const R3 = { min: 0, max: 0.6, step: 0.1 };
 
 const TYPE_COLORS = { v1: "#e07a1f", v2: "#3b6fb6", s: "#c2417a" };
 const TYPE_NAMES = { v1: "1я · Импульс", v2: "2я · Волна", s: "3я · Стабилизатор" };
@@ -23,15 +23,18 @@ function emptyParams() {
 	return { v1: new Array(N).fill(0), v2: new Array(N).fill(0), s: new Array(N).fill(0) };
 }
 
+const ONE_A_W1 = Float64Array.from({ length: N }, (_, d) => 0.1 + 0.9 * Math.exp(-(d * d) / 1.96));
+const ONE_A_W2 = Float64Array.from({ length: N }, (_, d) => d <= 0 ? 0 : 0.35 * d + 0.65 * Math.sin(1.1 * d) * Math.sqrt(d));
+
 /** Ядро 1й настройки: w1(0)=1, к d=3 падает до ~0.11, далее асимптота 0.1. */
 function w1(d) {
-	return 0.1 + 0.9 * Math.exp(-(d * d) / 1.96);
+	return d >= 0 && d < N && (d | 0) === d ? ONE_A_W1[d] : 0.1 + 0.9 * Math.exp(-(d * d) / 1.96);
 }
 
 /** Ядро 2й настройки: начинается со следующей точки; тренд + колебания с растущей амплитудой. */
 function w2(d) {
 	if (d <= 0) return 0;
-	return 0.05 * d + 0.3 * Math.sin(1.1 * d) * Math.sqrt(d);
+	return d < N && (d | 0) === d ? ONE_A_W2[d] : 0.35 * d + 0.65 * Math.sin(1.1 * d) * Math.sqrt(d);
 }
 
 function evaluate(p, initial) {

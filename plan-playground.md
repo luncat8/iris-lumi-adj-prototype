@@ -48,9 +48,16 @@ The stable interface is specified in `playground/contract.md`.
 - Evaluate writes preallocated buffers. Fitting mutates control values, clears types
   outside the mask, skips locked controls and never reads the witness. The controller
   awaits completion; an optional scheduler callback yields between bounded search chunks
-  so large levels stay responsive under `file://`. “Human-like”
-  means an engine-labelled heuristic, not proof of playability. Unsupported options
-  and fit strategies are disabled, never silently emulated.
+  so large levels stay responsive under `file://`.
+- `auto` vs `human` roles are distinct: `auto` is a best-effort whole-curve optimizer;
+  `human` emulates a bounded typical player (causal left-to-right, `1st -> 2nd -> 3rd`,
+  one control dragged outward from its current value, satisficing as soon as local error
+  is inside tolerance rather than grinding toward zero, 1 retry, and `back-1` watching
+  `[x-1, x]` on large errors). A `human` solver that matches 100% of every point across
+  seeds signals either solver over-strength (joint brute force, oracle derivation,
+  zero-grinding) or an under-tuned level generator (e.g. a bypassable adjustment type)
+  and must be rebalanced. Unsupported options and fit strategies are disabled, never
+  silently emulated.
 - Session/controller owns selection, visibility, reset, witness reveal/apply and actions;
   GUI files receive data and callbacks, not prototype state.
 
@@ -60,7 +67,8 @@ The stable interface is specified in `playground/contract.md`.
   curve/line task and point count where supported; seeded “③ at 30%” toggle.
   New level randomizes the seed; other options preserve it. All generation changes
   clear sliders, selection, solution reveal and old solver messages.
-- **Auto:** `[①][②][③][①+②][①+③][②+③][all][human-like]`; explicitly best-effort.
+- **Auto:** `[①][②][③][①+②][①+③][②+③][all][human-like]`; subset and `all` buttons run
+  best-effort global fits, while `human-like` runs the bounded typical-player pass.
   Report actual max error after fitting, not “solved” merely because the solver returned.
 - **Main plot:** neutral target, dashed base, loss-colored current curve and error fill.
   Fixed per-level axes prevent moving scales while adjusting; out-of-view results are
@@ -98,7 +106,11 @@ regardless of proof status; sparse levels need not satisfy any subset rejection 
 | playground/registry.js | available engine descriptors and lookup |
 | playground/colors.js | shared loss/type palette and signed-number display |
 | playground/subpoints.js | deterministic eligible-point mask |
-| playground/engines/e1b.js | native 1-b adapter, evidence, constrained fitting |
+| playground/engines/e1b.js | native 1-b adapter, exhaustive/witness evidence, human/auto fit |
+| playground/engines/e1a.js | native 1-a adapter, heuristic subset evidence, human/auto fit |
+| playground/engines/e1e.js | native 1-e debug-skin adapter, experimental evidence, human/auto fit |
+| playground/engines/e1c.js | native 1-c A/B/C adapters, witness evidence, human/auto fit |
+| playground/engines/eqwen.js | native qwen (`Q3_`) adapter, greedy subset evidence, human/auto fit |
 | playground/gui-chart.js | canvas geometry, scales, selection and numeric readout |
 | playground/gui-grid.js | aligned control columns and in-place updates |
 | playground/gui-slider.js | accessible stepped vertical input and ghost marker |
@@ -106,10 +118,9 @@ regardless of proof status; sparse levels need not satisfy any subset rejection 
 | playground/style.css | root page layout, palette and controls |
 | playground/test/* | contract/numerical and browser interaction tests |
 
-Later adapters have their own owners (`e1a.js`, `e1e.js`, `e1c.js`, `eqwen.js`). The
-registry contains runnable entries only. 1-c A/B/C are separate entries. 2-claude's
-palette/button design is a reference; extract its engine only if its dynamics provide
-useful differences, not merely to fill a menu.
+The registry contains runnable entries only (`1-b`, `1-a`, `1-e`, `1-cA`, `1-cB`, `1-cC`,
+`qwen`). `2-claude-4.6` serves as a palette/button reference; extract its engine only if
+its dynamics add a distinct comparison case beyond the seven registered engines.
 
 For 1-e load actual rng/sim/skin/solver/level dependencies, after checking their call
 graph (including turn/control helpers). Do not assume a minimal fake `game` suffices.
@@ -169,44 +180,26 @@ Manual pass list:
   sweeps; if an individual chunk still blocks noticeably, move expensive jobs to an
   engine-owned worker rather than hiding a spinner over an unbounded search.
 
-## 9. Pre-game-examples review: keep per-engine sources, enforce namespace hygiene
+## 9. Multi-engine source sharing and namespace hygiene
 
-Before implementing game examples it is worth one project-wide architecture pass. The
-question raised: today each engine adapter reuses the prototype's *own* source files
-directly (1-a's `model.js`/`generator.js`, 1-e's `sim`/`solver`/`level`, 1-c's `models`),
-and it is unclear whether that "selectors point at prototype files" approach is best, or
-whether the puzzle math should be unified into a single architecture. Decision:
+- **Keep per-engine math in its native prototype files.** The playground compares distinct
+  dynamics (1-b segment waves/filters, 1-a impulse/wave/stabilizer, 1-e multichannel
+  damping+trim, 1-c A/B/C linear/damped/variable-speed models, qwen damped beats + IIR
+  filter). Unifying them into one simulation core would erase the differences under test
+  or add an indirection layer without reducing per-engine logic. Adapters load real
+  prototype sources and never copy simulations.
+- **Enforce classic-script namespace hygiene when adding engines.** Because `index.html`
+  loads prototype math into one global script scope, unprefixed top-level identifiers
+  (`N`, `TOL`, `generatePuzzle`) collide across prototypes. `qwen`'s math carries the
+  `Q3_` prefix; `1-a` still owns bare `N`/`TOL`/`R1`/`R2`/`R3`/`generatePuzzle`, so
+  prefix `1-a` (`A1_`) or any newly added engine before loading another unprefixed file.
+- **Keep gameplay skins independent of the comparison playground.** Gameplay skins
+  (`1-e` `plan 0.2` and `plan 1.1`–`1.5`) sit on `1-e`'s multichannel engine, turn flow,
+  and `skin.candidates` contract; they do not depend on playground adapters.
+- **Extract shared adapter helpers only under an explicit owner.** If flat-control or
+  outward-satisficing helpers are later factored across `playground/engines/*`, place them
+  in a dedicated owned file (e.g. `playground/engines/core.js`) rather than a generic
+  `utils.js` drawer.
 
-- **Do not unify the puzzle math into one architecture.** The playground's purpose is to
-  *compare different engines with different math* (1-a stabilizer, 1-e damping+trim, 1-c
-  A/B/C, qwen beats). A single core would either force every engine through one model
-  (defeating the comparison) or add an indirection layer over N distinct models that
-  removes none of the per-engine work. The "reuse real prototype sources, never copy the
-  simulation" pattern is intentional and correct for a comparison lab — engine.3a's 1-c
-  adapter and engine.3b's audit both rely on it.
-- **The real, high-value action is namespace hygiene, not a rewrite.** The page-killing
-  collision in engine.3b (`N`/`TOL`/`generatePuzzle` from qwen's `game.js` vs 1-a's
-  globals) is a symptom of unprefixed engine globals sharing one classic-script context.
-  Adopt a per-engine prefix convention and apply it to engines that still use bare
-  globals — at minimum 1-a's `N`/`TOL`/`R1`/`R2`/`R3` and qwen's `N`/`TOL`/`generatePuzzle`
-  (see `archive/2026-12-04-engine.3b-name-audit.md` for the `Q3_` map). This removes the
-  exact failure mode, keeps "share real sources," and makes every future engine a trivial
-  audit instead of a collision hunt.
-- **Game examples are independent of this decision.** The example skins (1-e `plan 0.1`
-  skin contract; `plan 1.1` gold/photo, `plan 1.3` lab/DNA, `plan 1.4` petri, `plan 1.5`
-  lumi breeding) are data tables + renderers over 1-e's *own* engine and skin layer. They
-  need no change to the multi-engine playground and are not helped by unifying the other
-  engines. Proceed with them in parallel; treat the hygiene pass as a prerequisite for
-  *adding more engines* (engine.3b onward), not for the 1-e skins.
-- **Optional later dedup: one owned adapter toolkit, not a junk drawer.** `e1a`/`e1b`/`e1e`/
-  `e1c` each re-implement flat-control building, bitset-mask iteration, witness replay and
-  evidence formatting. If extracted, give it a named owner file (e.g. `engines/core.js`)
-  with a header — never a `utils.js`/`common.js` misc drawer (AGENTS architecture rule).
-  This is a convenience for adding engines 3b+ and beyond; it is not a precondition for
-  game examples.
-
-Outcome of the review: keep the architecture, fix the namespace, decouple the game-example
-track. Record any fallout (renamed globals, owner changes) in `archive/playground-worklog.md`.
-
-Process evidence and partial delivery status belong in `archive/playground-worklog.md`,
-not this standalone design or in-game help.
+Process evidence and delivery logs belong in `archive/playground-worklog.md`, not in
+standalone plans or in-game help.

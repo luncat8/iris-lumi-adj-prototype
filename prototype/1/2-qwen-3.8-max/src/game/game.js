@@ -1,8 +1,5 @@
-// owns: curve computation, metrics, autoFit, puzzle generation. no DOM, node-runnable
+// owns: Q3_-prefixed curve simulation, metrics, autoFit, and puzzle generation
 // edit for: effect formulas, unlock rules, difficulty filters
-// engine.3b namespace: every top-level binding carries the Q3_ prefix so this real
-// source loads beside 1-a / 1-c in the shared playground classic-script context without
-// any collision (see archive/2026-12-04-engine.3b-name-audit.md).
 
 // Кривая считается каузально, слева направо: каждая настройка влияет только
 // на будущее (с собственной точки или со следующей). Между точками ничего не
@@ -20,7 +17,30 @@ const Q3_WFRQ = 0.9;             // 2nd: частота биений, рад/ш�
 const Q3_K1DECAY = Math.log(10) / 3; // 1st: спад в 10 раз за 3 шага
 const Q3_BETA_K = 0.55;          // 3rd: коэф. сглаживающего фильтра (β = a3*BETA_K)
 
+const Q3_EXP = Float64Array.from({ length: Q3_N }, (_, d) => Math.exp(-d * Q3_K1DECAY));
+const Q3_WAVE = Float64Array.from({ length: Q3_N }, (_, d) => Q3_WAMP * d * Math.cos(Q3_WFRQ * d));
 const Q3_zero = () => new Array(Q3_N).fill(0);
+
+function Q3_simulateTo(a1, a2, a3, base, upto, out, env) {
+	env.fill(1, 0, upto);
+	let beta = 0, prev = 0;
+	for (let x = 0; x < upto; x++) {
+		if (a3[x] !== 0) {
+			const m = 1 - a3[x];
+			for (let p = 0; p < x; p++) env[p] *= m;
+			beta = Math.min(0.55, a3[x] * Q3_BETA_K);
+		}
+		let s1 = 0, s2 = 0;
+		for (let p = 0; p <= x; p++) if (a1[p] !== 0) s1 += a1[p] * Q3_EXP[x - p];
+		for (let p = 0; p < x; p++) if (a2[p] !== 0) {
+			const d = x - p;
+			s2 += a2[p] * (Q3_SLOPE * d + Q3_WAVE[d] * env[p]);
+		}
+		const raw = base + s1 + s2;
+		out[x] = x === 0 ? raw : beta * prev + (1 - beta) * raw;
+		prev = out[x];
+	}
+}
 
 // 1st: a1[p]·e^(−d·ln10/3), d = x−p ≥ 0            (сильно и локально, быстро тает)
 // 2nd: a2[p]·(0.5·d + 0.1·d·cos(0.9d)·env[p]), d ≥ 1 (наклон + растущие биения)
@@ -43,13 +63,13 @@ function Q3_computeCurves(a1, a2, a3, base) {
 		}
 		let s1 = 0;
 		for (let p = 0; p <= x; p++) {
-			if (a1[p] !== 0) s1 += a1[p] * Math.exp(-(x - p) * Q3_K1DECAY);
+			if (a1[p] !== 0) s1 += a1[p] * Q3_EXP[x - p];
 		}
 		let s2 = 0;
 		for (let p = 0; p < x; p++) {                // эффект 2nd — со следующей точки
 			if (a2[p] !== 0) {
 				const d = x - p;
-				s2 += a2[p] * (Q3_SLOPE * d + Q3_WAMP * d * Math.cos(Q3_WFRQ * d) * env[p]);
+				s2 += a2[p] * (Q3_SLOPE * d + Q3_WAVE[d] * env[p]);
 			}
 		}
 		inf1[x] = s1;
@@ -70,12 +90,12 @@ function Q3_computeNo3(a1, a2, base) {
 	const res = new Array(Q3_N).fill(0);
 	for (let x = 0; x < Q3_N; x++) {
 		let s1 = 0;
-		for (let p = 0; p <= x; p++) if (a1[p] !== 0) s1 += a1[p] * Math.exp(-(x - p) * Q3_K1DECAY);
+		for (let p = 0; p <= x; p++) if (a1[p] !== 0) s1 += a1[p] * Q3_EXP[x - p];
 		let s2 = 0;
 		for (let p = 0; p < x; p++) {
 			if (a2[p] !== 0) {
 				const d = x - p;
-				s2 += a2[p] * (Q3_SLOPE * d + Q3_WAMP * d * Math.cos(Q3_WFRQ * d));
+				s2 += a2[p] * (Q3_SLOPE * d + Q3_WAVE[d]);
 			}
 		}
 		res[x] = base + s1 + s2;
@@ -208,6 +228,6 @@ const Q3_rint = (lo, hi, rng) => lo + Math.floor(rng() * (hi - lo + 1));
 
 if (typeof module !== "undefined") {
 	module.exports = {
-		Q3_N, Q3_WIN, Q3_UNLOCK2, Q3_UNLOCK3, Q3_TOL, Q3_zero, Q3_computeCurves, Q3_metrics, Q3_autoFit, Q3_generatePuzzle,
+		Q3_N, Q3_WIN, Q3_UNLOCK2, Q3_UNLOCK3, Q3_TOL, Q3_zero, Q3_simulateTo, Q3_computeCurves, Q3_metrics, Q3_autoFit, Q3_generatePuzzle,
 	};
 }

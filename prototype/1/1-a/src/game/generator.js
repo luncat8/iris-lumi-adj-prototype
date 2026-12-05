@@ -34,29 +34,25 @@ function randomInitial(r) {
 }
 
 /**
- * Решение = фаза «убегания» + случайная фаза.
- * В фазе убегания цель уходит от начальной на a за точку, удерживаемая 3й: сдвиг a, 2a, 3a…
- * Это быстрее, чем дотягиваются 1я (≈9·(1+w1(1)+w1(2)) ≈ 16.7 к x=2) и 1я+2я (≈19),
- * поэтому такие цели нельзя совместить без 3й — структурно, а не по удаче.
+ * Решение = фаза «убегания» (1я + 2я + 3я) + переменная фаза.
+ * Тренд 2й и удержание 3й уводят цель дальше досягаемости 1й (±4) и 1й+3й (s <= 0.6),
+ * а растущая волна 2й не укладывается в диапазон без стабилизатора 3й.
  */
 function randomSolution(r) {
 	const p = emptyParams();
 	const dir = r() < 0.5 ? -1 : 1;
-	const L = 3 + Math.floor(r() * 3); // 3..5 импульсов с удержанием
-	const aMax = L === 3 ? 9 : L === 4 ? 8 : 7.5;
-	const a = between(r, 7, aMax);
 	let sign = dir;
 	for (let j = 0; j < N; j++) {
-		if (j < L) {
-			p.v1[j] = snapTo(dir * a, R1.step);
-			p.s[j] = 1;
-			p.v2[j] = r() < 0.5 ? 0 : snapTo(between(r, -2, 2), R2.step);
+		if (j < 4) {
+			p.v1[j] = snapTo(dir * between(r, 2.5, 4), R1.step);
+			p.v2[j] = snapTo(dir * between(r, 2.2, 3), R2.step);
+			p.s[j] = j >= 2 ? snapTo(between(r, 0.5, 0.6), R3.step) : 0;
 			continue;
 		}
-		if (r() > 0.4) sign = -sign;
-		p.v1[j] = r() < 0.25 ? 0 : snapTo(sign * between(r, 1, 6), R1.step);
-		p.v2[j] = r() < 0.45 ? 0 : snapTo(between(r, -2.5, 2.5), R2.step);
-		p.s[j] = r() < 0.35 ? 0 : snapTo(between(r, 0.4, 1), R3.step);
+		if (r() > 0.45) sign = -sign;
+		p.v1[j] = r() < 0.25 ? 0 : snapTo(sign * between(r, 0.5, 3.5), R1.step);
+		p.v2[j] = r() < 0.35 ? 0 : snapTo(between(r, -2.5, 2.5), R2.step);
+		p.s[j] = r() < 0.3 ? 0 : snapTo(between(r, 0.3, 0.6), R3.step);
 	}
 	return p;
 }
@@ -83,12 +79,33 @@ function greedyV1(target, initial, p) {
 	return v1;
 }
 
-const MARGIN = 1; // требуемый запас: max|1я| >= 10, чтобы «не проходит» было надёжным
+const ONE_A_SHIFT = new Float64Array(N);
+
+function greedyV1Max(target, initial, p) {
+	ONE_A_SHIFT.fill(0);
+	let m = 0, at = 0;
+	for (let i = 0; i < N; i++) {
+		const a2 = p.v2[i];
+		if (a2 !== 0) for (let x = i + 1; x < N; x++) ONE_A_SHIFT[x] += a2 * w2(x - i);
+		const need = target[i] - initial[i] - ONE_A_SHIFT[i];
+		const a = Math.abs(need);
+		if (a > m) { m = a; at = i; }
+		if (need !== 0) for (let x = i; x < N; x++) ONE_A_SHIFT[x] += need * w1(x - i);
+		const s = p.s[i];
+		if (s > 0) {
+			const hold = ONE_A_SHIFT[i];
+			for (let x = i + 1; x < N; x++) ONE_A_SHIFT[x] = (1 - s) * ONE_A_SHIFT[x] + s * hold;
+		}
+	}
+	return { m, at };
+}
+
+const MARGIN = 0.8; // требуемый запас по max|1я| сверх R1.max = 4
 const mk = (m, at, attempts) => ({ passable: m <= R1.max + 1e-9, bestMaxAbs: m, atX: at, attempts });
 
 /** Только 1я: решение единственно → проверка точная. */
 function checkOnly1(target, initial) {
-	const { m, at } = maxAbs(greedyV1(target, initial, emptyParams()));
+	const { m, at } = greedyV1Max(target, initial, emptyParams());
 	return mk(m, at, 1);
 }
 
@@ -97,7 +114,7 @@ function checkOnly12(target, initial, solution, r) {
 	let best = checkOnly1(target, initial);
 	let attempts = 1;
 	const consider = (p) => {
-		const { m, at } = maxAbs(greedyV1(target, initial, p));
+		const { m, at } = greedyV1Max(target, initial, p);
 		attempts++;
 		if (m < best.bestMaxAbs) best = mk(m, at, 0);
 	};
@@ -117,7 +134,7 @@ function checkOnly12(target, initial, solution, r) {
 				let bestM = Infinity;
 				for (let v = R2.min; v <= R2.max + 1e-9; v += STEP) {
 					p.v2[j] = snapTo(v, STEP);
-					const { m } = maxAbs(greedyV1(target, initial, p));
+					const { m } = greedyV1Max(target, initial, p);
 					if (m < bestM) {
 						bestM = m;
 						bestVal = p.v2[j];
@@ -132,22 +149,22 @@ function checkOnly12(target, initial, solution, r) {
 	return best;
 }
 
-/** Для справки: 1я + 3я (перебор паттернов s). */
+/** Проверка 1я + 3я без 2й (перебор паттернов s <= R3.max). */
 function checkOnly13(target, initial, r) {
 	let best = checkOnly1(target, initial);
 	let attempts = 1;
 	const consider = (p) => {
-		const { m, at } = maxAbs(greedyV1(target, initial, p));
+		const { m, at } = greedyV1Max(target, initial, p);
 		attempts++;
 		if (m < best.bestMaxAbs) best = mk(m, at, 0);
 	};
 	const full = emptyParams();
-	full.s = full.s.map(() => 1);
+	full.s = full.s.map(() => R3.max);
 	consider(full);
 	const half = emptyParams();
-	half.s = half.s.map(() => 0.5);
+	half.s = half.s.map(() => R3.max * 0.5);
 	consider(half);
-	const opts = [0, 0.5, 1];
+	const opts = [0, R3.max * 0.5, R3.max];
 	for (let k = 0; k < 80; k++) {
 		const p = emptyParams();
 		p.s = p.s.map(() => opts[Math.floor(r() * 3)]);
@@ -191,9 +208,10 @@ function generatePuzzle(seed) {
 		const target = curve.result.map(clean);
 		const only1 = checkOnly1(target, initial);
 		if (only1.bestMaxAbs < R1.max + MARGIN) continue; // дешёвая точная проверка отсекает раньше дорогой
+		const only13 = checkOnly13(target, initial, r);
+		if (only13.bestMaxAbs < R1.max + MARGIN) continue;
 		const only12 = checkOnly12(target, initial, sol, r);
 		if (only12.bestMaxAbs < R1.max + MARGIN) continue;
-		const only13 = checkOnly13(target, initial, r);
 		return {
 			seed,
 			attempts: attempt,
@@ -219,8 +237,9 @@ function generatePuzzle(seed) {
 		const only1 = checkOnly1(target, initial);
 		const margin = only1.bestMaxAbs - R1.max;
 		if (margin > holder.margin) {
+			const only13 = checkOnly13(target, initial, r);
 			const only12 = checkOnly12(target, initial, sol, r);
-			holder.margin = Math.min(margin, only12.bestMaxAbs - R1.max);
+			holder.margin = Math.min(margin, only12.bestMaxAbs - R1.max, only13.bestMaxAbs - R1.max);
 			holder.p = {
 				seed,
 				attempts: MAX_ATTEMPTS + attempt,
@@ -231,7 +250,7 @@ function generatePuzzle(seed) {
 				checks: {
 					only1,
 					only12,
-					only13: checkOnly13(target, initial, r),
+					only13,
 					solutionMaxAbs: maxAbs(sol.v1).m,
 					solutionStops: sol.s.filter((v) => v > 0).length,
 				},

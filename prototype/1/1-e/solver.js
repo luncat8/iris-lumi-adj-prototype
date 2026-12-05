@@ -163,68 +163,73 @@ function solverAuto(game, mask) {
 	levelApplyAll(game);
 }
 
-// human-like playthrough: per point, phase order 1st -> 2nd -> 3rd; each phase picks its
-// own controls for the point where that type acts (2nd from x+1). A solved point is left
-// as-is (not ground to zero); a failed point is retried once; a clearly wrong point is
-// repaired at the previous point (back-1).
-const HUMAN_SMALL = 1.0;  // loss < this = solved: move on, do not grind toward zero
-const HUMAN_BIG = 2.0;   // loss >= this after the retry: go back one point
+// human-like playthrough: per point, phase order 1st -> 2nd -> 3rd, one control at a time
+// dragged outward from its current value. Stops as soon as watched loss < HUMAN_SMALL
+// instead of grinding to zero; retries once if unsolved; steps back 1 point on >= HUMAN_BIG.
+const HUMAN_SMALL = 1.0;
+const HUMAN_BIG = 2.0;
 
-function solverHumanPass(game, x) {
+function solverHumanLoss(game, from, to) {
+	let m = 0;
+	for (let k = from; k < to; k++) m = Math.max(m, levelPointLoss(game, k));
+	return m;
+}
+
+function solverHumanCtrl(game, x, ct, from, to) {
+	const level = game.level;
+	if (to > level.N) return;
+	simRun(game.run, level, game.adj, x, to);
+	if (solverHumanLoss(game, from, to) < HUMAN_SMALL) return;
+	const steps = ctrlSteps(ct);
+	const k0 = Math.max(0, Math.min(steps - 1, Math.round((game.ctrl[ct.id][x] - ct.min) / ct.step)));
+	let bestK = k0, bestScore = Infinity;
+	for (let d = 0; d < steps; d++) {
+		for (let sign = 1; sign >= -1; sign -= 2) {
+			if (d === 0 && sign < 0) continue;
+			const k = k0 + sign * d;
+			if (k < 0 || k >= steps) continue;
+			game.ctrl[ct.id][x] = ctrlValue(ct, k);
+			game.skin.map(game.ctrl, x, game.adj, level);
+			simRun(game.run, level, game.adj, x, to);
+			if (solverHumanLoss(game, from, to) < HUMAN_SMALL) return;
+			const score = solverScore(game, from, to) + 1e-6 * d;
+			if (score < bestScore) { bestScore = score; bestK = k; }
+		}
+	}
+	game.ctrl[ct.id][x] = ctrlValue(ct, bestK);
+	game.skin.map(game.ctrl, x, game.adj, level);
+	simRun(game.run, level, game.adj, x, to);
+}
+
+function solverHumanPass(game, x, mask, toOverride) {
+	const level = game.level;
 	for (let type = 1; type <= 3; type++) {
-		if (levelOpen(game.level, type, x)) solverHumanPick(game, x, type);
+		if (!(mask & solverTypeBit(type)) || !levelOpen(level, type, x)) continue;
+		const from = toOverride ? x : (type === 2 ? x + 1 : x);
+		const to = toOverride || (from + 1);
+		if (from >= level.N) continue;
+		for (const ct of game.skin.controls) {
+			if (ct.type === type) solverHumanCtrl(game, x, ct, from, to);
+		}
 	}
 }
 
-function solverHumanPoint(game, x) {
-	solverHumanPass(game, x);
+function solverHumanPoint(game, x, mask = SOLVER_ALL) {
+	solverHumanPass(game, x, mask, 0);
 	if (levelPointLoss(game, x) < HUMAN_SMALL) return;
-	solverHumanPass(game, x);  // retry: coordinate descent from the now-set state
-	const loss = levelPointLoss(game, x);
-	if (loss >= HUMAN_BIG && x > 0) {
-		solverHumanPass(game, x - 1);  // back-1: the player returns to the previous point
+	solverHumanPass(game, x, mask, 0);
+	if (levelPointLoss(game, x) >= HUMAN_BIG && x > 0) {
+		solverHumanPass(game, x - 1, mask, x + 1);
 		levelApply(game, x - 1);
+		solverHumanPass(game, x, mask, 0);
 	}
 }
 
-function solverHuman(game) {
+function solverHuman(game, mask = SOLVER_ALL) {
 	ctrlReset(game.skin, game.ctrl);
 	levelApplyAll(game);
-	for (let x = 0; x < game.level.N; x++) solverHumanPoint(game, x);
+	for (let x = 0; x < game.level.N; x++) solverHumanPoint(game, x, mask);
 	levelApplyAll(game);
 }
 
-// pick one type's controls at x for the point where that type's effect first shows:
-// 1st/3rd act at x, 2nd acts from x+1. coarse-to-fine over the type's grid, short-sighted score.
-function solverHumanPick(game, x, type) {
-	const list = solverCollect(game, x, solverTypeBit(type), solverScratch.list);
-	if (list.length === 0) return;
-	const s = solverScratch, level = game.level;
-	const focus = type === 2 ? x + 1 : x;
-	if (focus >= level.N) return;
-	s.score = Infinity;
-	solverCoarse(s, list);
-	solverHumanSearch(game, x, list, focus);
-	solverFine(s, list);
-	solverHumanSearch(game, x, list, focus);
-	solverSet(game, x, list, s.best);
-	game.skin.map(game.ctrl, x, game.adj, level);
-	simRun(game.run, level, game.adj, x, Math.min(level.N, focus + 1));
-}
-
-function solverHumanSearch(game, x, list, focus) {
-	const s = solverScratch, level = game.level;
-	s.idx.set(s.lo);
-	do {
-		solverSet(game, x, list, s.idx);
-		game.skin.map(game.ctrl, x, game.adj, level);
-		simRun(game.run, level, game.adj, x, focus + 1);
-		const score = solverScore(game, focus, focus + 1) + solverBias(game, x, list);
-		if (score < s.score) {
-			s.score = score;
-			s.best.set(s.idx);
-		}
-	} while (solverNext(s, list.length));
-}
-
-if (typeof module !== 'undefined') module.exports = { solverBest, solverIdeal, solverAuto, solverHuman, solverTypeBit, SOLVER_ALL, SOLVER_MAX_CTRL, HUMAN_SMALL, HUMAN_BIG };
+if (typeof module !== 'undefined') module.exports = { solverBest, solverIdeal, solverAuto, solverHuman, solverHumanPoint, solverTypeBit, SOLVER_ALL, SOLVER_MAX_CTRL, HUMAN_SMALL, HUMAN_BIG };

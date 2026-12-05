@@ -14,17 +14,18 @@ Points are dishes (one cultivation cycle each).
 
 ### 1st: environment (big influence)
 
-Controls: temperature (int −3..3, shown as 22..40 °C in 3 °C steps around the strain optimum) and substrate (4 cards).
+Controls: temperature (int −3..3, shown as 22..40 °C in 3 °C steps around the strain optimum) and substrate (5 cards, including neutral basal agar so `ctrlReset` has a `(0, 0, 0)` rest state and trait `t` has bidirectional reach).
 
 | control | `a1.g` | `a1.p` | `a1.t` |
 |---|---|---|---|
 | temperature step `T` | `T` | `−round(T/2)` (warm favours contaminants) | 0 |
-| substrate: nutrient agar | +1 | −1 | 0 |
+| substrate: basal agar (rest) | 0 | 0 | 0 |
+| substrate: nutrient agar | +1 | −1 | −1 |
 | substrate: minimal medium | −1 | +1 | +1 |
 | substrate: blood agar | +1 | −2 | 0 |
 | substrate: chromogenic agar | 0 | 0 | +2 |
 
-Sum per channel, clamp −3..3. Candidates: 7 × 4 = 28 combos. Big deviation from target shows within the same dish (1st acts at its own point).
+Sum per channel, clamp −3..3. Candidates: 7 × 5 = 35 tuples. Big deviation from target shows within the same dish (1st acts at its own point).
 
 ### 2nd: instruments (long range)
 
@@ -41,14 +42,14 @@ Fiction for the long-range effect: better focus means better colony picking for 
 
 ### 3rd: selective additives (minor parameters, fix troubles)
 
-Controls: antifungal dose (0..5), antibiotic dose (0..5), fluorescence marker (−0.3..0.3 concentration offset), selective substrate supplement (−0.3..0.3).
+Controls: antifungal dose (0..5), antibiotic dose (0..5), fluorescence marker (−0.3..0.3 concentration offset), selective substrate supplement (−0.3..0.3). Damping stays capped at `0.4` (`0.08 * d`, plan 0.1 step 7) so a single dish cannot erase arbitrary upstream waves and `recovery` median stays `2..3`.
 
 | control | effect |
 |---|---|
-| antifungal dose `d` | `a3f.g = 0.2 d` (absorbs mold beats in growth) |
-| antibiotic dose `d` | `a3f.p = 0.2 d` (absorbs contamination beats in purity) |
+| antifungal dose `d` (`0..5`) | `a3f.g = 0.08 d` (`0..0.4`, absorbs mold beats in growth) |
+| antibiotic dose `d` (`0..5`) | `a3f.p = 0.08 d` (`0..0.4`, absorbs contamination beats in purity) |
 | fluorescence marker `m` | `a3t.t = m`, and `a3f.t = 0.2` whenever `m ≠ 0` (marked cells are picked reliably) |
-| selective supplement `u` | `a3t.g = u`, `a3t.p = u/2` |
+| selective supplement `u` | `a3t.g = u`, `a3t.p = u/2` (if `human.js` shows purity trim starvation, expose an independent chelating rinse for `a3t.p`) |
 
 A good 3rd solve compensates earlier errors: the dish looks pastel and clean again.
 
@@ -62,12 +63,14 @@ Canvas circle, agar tinted by substrate. Colony positions are seeded per level s
 - foreign colonies: small yellow / white dots, count ∝ `max(0, err.p − tol)`.
 - all channels within tol: few round pastel colonies, clean agar — the "all good" signal.
 
-### Micro-photo (after 2nd)
+### Micro-photo (outgoing subculture preview for 2nd)
 
-- blur radius ∝ `|err.g| + |z.g|`.
-- chromatic aberration ∝ `|z.t|`; desaturation ∝ `max(0, −err.t)`.
-- overlapping decoy cells ∝ `|err.p|`.
-- good 2nd: clear, colourful, cells easy to separate.
+Because `a2[x]` updates the outgoing state at `x + 1` and has zero effect on `err[x]` or `z[x]`, the micro-photo renders the **picked subculture heading into dish `x + 1`** (`err[x + 1]`, `z[x + 1]` when `x + 1 < N`) so dragging focus `F` and stain `S` gives live visual feedback in turn mode (plan 0.2 observability invariant):
+
+- blur radius ∝ `|err.g[x + 1]| + |z.g[x + 1]|`.
+- chromatic aberration ∝ `|z.t[x + 1]|`; desaturation ∝ `max(0, −err.t[x + 1])`.
+- overlapping decoy cells ∝ `|err.p[x + 1]|`.
+- good 2nd: clear, colourful subculture, cells easy to separate for the next dish.
 
 ### Target card (partial reveal)
 
@@ -101,16 +104,16 @@ The dish renderer is a separate owner because plan 1.5 may reuse its colony draw
 
 ## 6. steps
 
-1. skin-petri.js map + candidates + randomControls; solvability passes plan 0.1 acceptance with 3 channels (point solved only when all three are within tol).
-2. dish.js dish renderer -> visual check with curves on (dish next to plot).
-3. micro-photo renderer -> visual check.
-4. target card, hints -> visual check with curves off.
-5. mg-count.js -> visual check.
-6. finale, recovery experiment for 3 channels, worklog.
+1. `skin-petri.js` map + `skin.candidates` + `randomControls`; `solvability.js`, `recovery.js`, and `human.js` pass plan 0.1 / 0.2 acceptance across all 3 channels (point solved only when all three are within `tol`).
+2. `dish.js` dish renderer -> visual check with curves on (dish next to plot).
+3. micro-photo outgoing-subculture (`x + 1`) renderer -> verify live response when dragging focus `F` and stain `S`.
+4. target card (with next-cycle incubator schedule cue), hints -> visual check with curves off.
+5. `mg-count.js` -> visual check.
+6. finale, 3-channel recovery + human playthrough logs, worklog.
 
 ## 7. validation
 
-- L1: solvability; recovery median 2..3 points (channels may recover at different speeds — acceptance on the slowest).
+- L1: `solvability.js`, `recovery.js` (median `2..3` points on the slowest channel), and `human.js` (`solved` in `0.70..0.90`, `win < 0.60`).
 - manual pass list:
   - +3 °C overgrows the dish in the same dish; mold fades ~3 dishes later if fixed.
   - blood agar visibly invites foreign colonies; antibiotic dose cleans them over the next dish.

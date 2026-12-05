@@ -11,6 +11,8 @@ const playground1a = {
 
 const playground1aKeys = ['v1', 'v2', 's'];
 const playground1aNames = ['Impulse', 'Wave', 'Stabilizer'];
+const playground1aW1 = Float64Array.from({ length: N }, (_, d) => w1(d));
+const playground1aW2 = Float64Array.from({ length: N }, (_, d) => w2(d));
 
 function playground1aSteps(range) {
 	const list = [];
@@ -23,7 +25,7 @@ function playground1aEvidence(checks) {
 	const num = value => value.toFixed(2);
 	const detail = `1st alone, exact unique solve: needs max |v1| ${num(checks.only1.bestMaxAbs)} beyond ±${R1.max} → ${gate(checks.only1.bestMaxAbs) ? 'rejected' : 'not rejected'}. ` +
 		`1st+2nd, heuristic descent: best ${num(checks.only12.bestMaxAbs)} → ${gate(checks.only12.bestMaxAbs) ? 'rejected heuristically, not exhaustive' : 'not rejected'}. ` +
-		`1st+3rd, sampled stabilizer patterns: best ${num(checks.only13.bestMaxAbs)}, no rejection claim. ` +
+		`1st+3rd, sampled stabilizer patterns: best ${num(checks.only13.bestMaxAbs)} → ${gate(checks.only13.bestMaxAbs) ? 'rejected heuristically, not exhaustive' : 'not rejected'}. ` +
 		(checks.degraded ? 'Generator acceptance gate unmet (best attempt). ' : '') +
 		'A stored witness reaches the target; uniqueness and other pairs are not proved.';
 	return { kind: 'witness', title: 'Reachable target, heuristic checks', detail };
@@ -61,7 +63,12 @@ function playground1aCreate(seed, options) {
 		N, base, target, result: new Float64Array(N),
 		influence: [new Float64Array(N), new Float64Array(N), new Float64Array(N)],
 		tolerance: TOL, controls, points, evidence: null,
-		native: { params: { v1: new Float64Array(N), v2: new Float64Array(N), s: new Float64Array(N) } },
+		native: {
+			params: { v1: new Float64Array(N), v2: new Float64Array(N), s: new Float64Array(N) },
+			build: { v1: new Float64Array(N), v2: new Float64Array(N), s: new Float64Array(N) },
+			probe: { v1: new Float64Array(N), v2: new Float64Array(N), s: new Float64Array(N) },
+			shift: new Float64Array(N),
+		},
 	};
 	s.evidence = options.subpoints ? playground1aEvidence(playground1aChecks(seed, base, target, witness))
 		: playground1aEvidence({ only1: puzzle.checks.only1, only12: puzzle.checks.only12, only13: puzzle.checks.only13, degraded: puzzle.degraded });
@@ -86,61 +93,136 @@ function playground1aEvaluate(s) {
 	}
 }
 
-function playground1aScore(s, probe) {
-	const sim = evaluate(probe, s.base);
+function playground1aSim(s, p, rederiveFrom, mask) {
+	const shift = s.native.shift;
+	shift.fill(0);
+	for (let i = 0; i < s.N; i++) {
+		const a2 = p.v2[i];
+		if (a2 !== 0) for (let x = i + 1; x < s.N; x++) shift[x] += a2 * playground1aW2[x - i];
+		if (i >= rederiveFrom && (mask & 1)) {
+			const need = s.target[i] - s.base[i] - shift[i];
+			p.v1[i] = s.controls[i * 3].enabled ? Math.max(R1.min, Math.min(R1.max, snapTo(need, R1.step))) : 0;
+		}
+		const a1 = p.v1[i];
+		if (a1 !== 0) for (let x = i; x < s.N; x++) shift[x] += a1 * playground1aW1[x - i];
+		const st = p.s[i];
+		if (st > 0) {
+			const hold = shift[i];
+			for (let x = i + 1; x < s.N; x++) shift[x] = (1 - st) * shift[x] + st * hold;
+		}
+	}
 	let sum = 0;
-	for (let n = 0; n < s.N; n++) { const d = sim.result[n] - s.target[n]; sum += d * d; }
+	for (let n = 0; n < s.N; n++) {
+		const d = s.base[n] + shift[n] - s.target[n];
+		sum += d * d;
+	}
 	return sum;
 }
 
-function playground1aPrefix(s, probe, build, j) {
-	for (const key of playground1aKeys) {
-		probe[key].set(build[key]);
-		for (let k = j; k < probe[key].length; k++) probe[key][k] = 0;
+function playground1aMaxErr(s, p, from, to) {
+	playground1aSim(s, p, s.N, 0);
+	const shift = s.native.shift;
+	let mx = 0;
+	for (let n = from; n < to; n++) mx = Math.max(mx, Math.abs(s.base[n] + shift[n] - s.target[n]));
+	return mx;
+}
+
+function playground1aHumanPick(s, p, j, type, list, from, to) {
+	if (from >= s.N || playground1aMaxErr(s, p, from, to) <= s.tolerance) return;
+	const key = playground1aKeys[type], cur = p[key][j], shift = s.native.shift;
+	let k0 = 0;
+	for (let i = 0; i < list.length; i++) if (Math.abs(list[i] - cur) < Math.abs(list[k0] - cur)) k0 = i;
+	let best = Infinity, bestV = cur;
+	for (let d = 0; d < list.length; d++) {
+		for (let sign = 1; sign >= -1; sign -= 2) {
+			if (d === 0 && sign < 0) continue;
+			const k = k0 + sign * d;
+			if (k < 0 || k >= list.length) continue;
+			p[key][j] = list[k];
+			playground1aSim(s, p, s.N, 0);
+			let sum = 0, mx = 0;
+			for (let n = from; n < to; n++) {
+				const err = Math.abs(s.base[n] + shift[n] - s.target[n]);
+				if (err > mx) mx = err;
+				sum += err * err;
+			}
+			if (mx <= s.tolerance) return;
+			const sc = sum + 1e-6 * d;
+			if (sc < best) { best = sc; bestV = list[k]; }
+		}
+	}
+	p[key][j] = bestV;
+}
+
+function playground1aHumanPass(s, p, j, mask, lists, toOverride) {
+	for (let type = 0; type < 3; type++) {
+		if (!(mask & (1 << type)) || !s.controls[j * 3 + type].enabled) continue;
+		const from = toOverride ? j : (type === 0 ? j : j + 1);
+		const to = toOverride || (from + 1);
+		if (to <= s.N) playground1aHumanPick(s, p, j, type, lists[type], from, to);
 	}
 }
 
 async function playground1aFit(s, mask, strategy, yieldControl) {
 	const K = s.points.length;
-	const build = { v1: new Float64Array(K), v2: new Float64Array(K), s: new Float64Array(K) };
-	const probe = { v1: new Float64Array(K), v2: new Float64Array(K), s: new Float64Array(K) };
+	const build = s.native.build, probe = s.native.probe;
+	build.v1.fill(0); build.v2.fill(0); build.s.fill(0);
 	const lists = [playground1aSteps(R1), playground1aSteps(R2), playground1aSteps(R3)];
+	if (strategy === 'human') {
+		for (let j = 0; j < K; j++) {
+			if (yieldControl) await yieldControl();
+			playground1aHumanPass(s, build, j, mask, lists, 0);
+			if (playground1aMaxErr(s, build, j, j + 1) > s.tolerance) playground1aHumanPass(s, build, j, mask, lists, 0);
+			if (playground1aMaxErr(s, build, j, j + 1) >= 2 * s.tolerance && j > 0) {
+				playground1aHumanPass(s, build, j - 1, mask, lists, j + 1);
+				playground1aHumanPass(s, build, j, mask, lists, 0);
+			}
+		}
+		for (let k = 0; k < K; k++) for (let type = 0; type < 3; type++) s.controls[k * 3 + type].value = build[playground1aKeys[type]][k];
+		return;
+	}
 	// left to right: 1st is the engine's own 1:1 kernel at its point, given the prefix state
 	for (let j = 0; j < K; j++) {
 		if (yieldControl) await yieldControl();
-		playground1aPrefix(s, probe, build, j);
-		const need = s.target[j] - s.base[j] - evaluate(probe, s.base).shift[j];
+		for (const key of playground1aKeys) {
+			probe[key].set(build[key]);
+			probe[key].fill(0, j);
+		}
+		playground1aSim(s, probe, s.N, 0);
+		const need = s.target[j] - s.base[j] - s.native.shift[j];
 		const v1 = mask & 1 && s.controls[j * 3].enabled ? Math.max(R1.min, Math.min(R1.max, snapTo(need, R1.step))) : 0;
 		const waves = mask & 2 && s.controls[j * 3 + 1].enabled ? lists[1] : [0];
 		const holds = mask & 4 && s.controls[j * 3 + 2].enabled ? lists[2] : [0];
 		let best = Infinity;
 		for (const wave of waves) for (const hold of holds) {
 			probe.v1[j] = v1; probe.v2[j] = wave; probe.s[j] = hold;
-			const score = playground1aScore(s, probe);
+			const score = playground1aSim(s, probe, s.N, 0);
 			if (score >= best - 1e-12) continue;
 			best = score; build.v1[j] = v1; build.v2[j] = wave; build.s[j] = hold;
 		}
 	}
-	if (strategy !== 'human') {
-		// float grid: stop when no single-step move improves SSE meaningfully, not at float noise
-		for (let sweep = 0; sweep < 16; sweep++) {
-			if (yieldControl) await yieldControl();
-			let improved = false;
-			for (let j = 0; j < K; j++) for (let type = 0; type < 3; type++) {
-				if (!(mask & (1 << type)) || !s.controls[j * 3 + type].enabled) continue;
-				const key = playground1aKeys[type];
+	// float grid: re-derive downstream 1st impulses when testing 2nd/3rd moves
+	for (let sweep = 0; sweep < 16; sweep++) {
+		if (yieldControl) await yieldControl();
+		let improved = false;
+		for (let j = 0; j < K; j++) for (let type = 0; type < 3; type++) {
+			if (!(mask & (1 << type)) || !s.controls[j * 3 + type].enabled) continue;
+			const key = playground1aKeys[type];
+			probe.v1.set(build.v1); probe.v2.set(build.v2); probe.s.set(build.s);
+			let best = playground1aSim(s, probe, s.N, 0), chosen = build[key][j];
+			for (const value of lists[type]) {
 				probe.v1.set(build.v1); probe.v2.set(build.v2); probe.s.set(build.s);
-				let best = playground1aScore(s, probe), chosen = build[key][j];
-				for (const value of lists[type]) {
-					probe[key][j] = value;
-					const score = playground1aScore(s, probe);
-					if (score >= best - 1e-7) continue;
-					best = score; chosen = value; improved = true;
-				}
-				build[key][j] = chosen;
+				probe[key][j] = value;
+				const score = playground1aSim(s, probe, type > 0 ? j + 1 : s.N, mask);
+				if (score >= best - 1e-7) continue;
+				best = score; chosen = value; improved = true;
 			}
-			if (!improved) break;
+			if (chosen !== build[key][j]) {
+				build[key][j] = chosen;
+				if (type > 0) playground1aSim(s, build, j + 1, mask);
+			}
 		}
+		if (!improved) break;
 	}
 	for (let k = 0; k < K; k++) for (let type = 0; type < 3; type++) s.controls[k * 3 + type].value = build[playground1aKeys[type]][k];
 }

@@ -255,19 +255,20 @@ function randomParams(rng, K, stage) {
 	const ri = (lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
 	const p = zeroParams(K);
 	let slopeSum = 0, lvl = 0;
+	const bUnlock = stage === 2 ? 0 : Math.min(2, Math.floor(K / 4));
+	const cUnlock = Math.min(4, Math.floor(K / 2));
 	for (let k = 0; k < K; k++) {
 		p.a[k] = rng() < 0.25 ? 0 : ri(-CFG.A_MAX, CFG.A_MAX);
-		if (stage >= 2) {
-			// with no filters in the target (stage 2) waves only grow, so long curves get gentler values
+		if (stage >= 3 && k >= cUnlock && rng() < 0.55) p.c[k] = ri(2, CFG.C_MAX);
+		// pace 2nd and avoid firing strong wave + strong filter on the same point every step
+		if (stage >= 2 && k >= bUnlock && (stage === 2 || (p.c[k] === 0 ? rng() < 0.7 : rng() < 0.25))) {
 			const soft = K <= 8 ? 6 : K <= 12 ? 5 : K <= 16 ? 4 : 3;
-			let b = stage === 2 ? ri(-soft, soft) : rng() < 0.25 ? ri(-CFG.B_MAX, CFG.B_MAX) : ri(-6, 6);
-			// keep the overall trend bounded: do not let slope / level run away
+			let b = stage === 2 ? ri(-soft, soft) : rng() < 0.25 ? ri(-CFG.B_MAX, CFG.B_MAX) : ri(-5, 5);
 			if (Math.abs(slopeSum + b) > 8 || (Math.abs(lvl) > 6 && lvl * (slopeSum + b) > 0 && lvl * b > 0)) b = -b;
 			slopeSum += b;
-			lvl += slopeSum * CFG.SLOPE2 * CFG.S;
 			p.b[k] = b;
 		}
-		if (stage >= 3) p.c[k] = k === 0 || rng() < 0.3 ? 0 : ri(1, CFG.C_MAX);
+		if (stage >= 2) lvl += slopeSum * CFG.SLOPE2 * CFG.S;
 	}
 	return p;
 }
@@ -331,8 +332,7 @@ function sse(p, K, gStar, buf, n0, n1) {
 	return s;
 }
 
-// "Human" strategy: go left to right, at every point try every combination of the allowed
-// sliders and keep the one that matches the next `look` segments best.
+// Segment-wise exhaustive seed for best-effort optimization (not a human playthrough).
 function sequentialFit(gStar, K, use, look = 1) {
 	const N = K * CFG.S;
 	const buf = new Float64Array(N);
@@ -359,6 +359,73 @@ function sequentialFit(gStar, K, use, look = 1) {
 		p.b[k] = bb;
 		p.c[k] = bc;
 	}
+	return p;
+}
+
+// Typical-player playthrough: 1st -> 2nd -> 3rd one slider at a time, stops as soon as the
+// watched segment is within tolerance, retries once if unsolved, steps back 1 on >= 3*TOL.
+function segMaxErr(p, K, gStar, buf, n0, n1) {
+	core(p, K, n1, buf);
+	let mx = 0;
+	for (let n = n0; n < n1; n++) mx = Math.max(mx, Math.abs(buf[n] - gStar[n]));
+	return mx;
+}
+
+function humanPick1b(p, k, key, lo, hi, K, gStar, buf, n0, n1) {
+	if (segMaxErr(p, K, gStar, buf, n0, n1) < CFG.TOL) return;
+	const cur = p[key][k], span = hi - lo;
+	let best = Infinity, bestV = cur;
+	for (let d = 0; d <= span; d++) {
+		for (let sign = 1; sign >= -1; sign -= 2) {
+			if (d === 0 && sign < 0) continue;
+			const v = cur + sign * d;
+			if (v < lo || v > hi) continue;
+			p[key][k] = v;
+			core(p, K, n1, buf);
+			let sum = 0, mx = 0;
+			for (let n = n0; n < n1; n++) {
+				const err = Math.abs(buf[n] - gStar[n]);
+				if (err > mx) mx = err;
+				sum += err * err;
+			}
+			if (mx < CFG.TOL) return;
+			const sc = sum + 1e-6 * d;
+			if (sc < best) { best = sc; bestV = v; }
+		}
+	}
+	p[key][k] = bestV;
+}
+
+function humanPass1b(p, k, K, gStar, buf, open, nEnd) {
+	const n0 = k * CFG.S, n1 = nEnd || (n0 + CFG.S);
+	if (open(k, "a")) humanPick1b(p, k, "a", -CFG.A_MAX, CFG.A_MAX, K, gStar, buf, n0, n0 + 1);
+	if (segMaxErr(p, K, gStar, buf, n0, n1) < CFG.TOL) return;
+	if (open(k, "b")) humanPick1b(p, k, "b", -CFG.B_MAX, CFG.B_MAX, K, gStar, buf, n0 + 1, n1);
+	if (segMaxErr(p, K, gStar, buf, n0, n1) < CFG.TOL) return;
+	if (open(k, "c")) {
+		const prevC = p.c[k];
+		humanPick1b(p, k, "c", 0, CFG.C_MAX, K, gStar, buf, n0 + 1, n1);
+		if (p.c[k] !== prevC && open(k, "a")) humanPick1b(p, k, "a", -CFG.A_MAX, CFG.A_MAX, K, gStar, buf, n0, n0 + 1);
+	}
+}
+
+function humanStep(p, k, K, gStar, buf, open) {
+	const n0 = k * CFG.S, n1 = n0 + CFG.S;
+	if (segMaxErr(p, K, gStar, buf, n0, n1) < CFG.TOL) return;
+	humanPass1b(p, k, K, gStar, buf, open, 0);
+	if (segMaxErr(p, K, gStar, buf, n0, n1) < CFG.TOL) return;
+	humanPass1b(p, k, K, gStar, buf, open, 0);
+	if (segMaxErr(p, K, gStar, buf, n0, n1) >= 3 * CFG.TOL && k > 0) {
+		humanPass1b(p, k - 1, K, gStar, buf, open, n1);
+		humanPass1b(p, k, K, gStar, buf, open, 0);
+	}
+}
+
+function humanFit(gStar, K, use) {
+	const p = zeroParams(K);
+	const buf = new Float64Array(K * CFG.S);
+	const open = (k, key) => !!use[key] && (key !== "c" || k > 0);
+	for (let k = 0; k < K; k++) humanStep(p, k, K, gStar, buf, open);
 	return p;
 }
 
@@ -434,6 +501,6 @@ function runCheck(level) {
 if (typeof module !== "undefined") {
 	module.exports = {
 		CFG, zeroParams, cloneParams, mulberry32, simulate, errStats, columns, lsqResidualRms,
-		prove, randomParams, makeLevel, sequentialFit, polish, bestFit, runCheck,
+		prove, randomParams, makeLevel, sequentialFit, humanStep, humanFit, polish, bestFit, runCheck,
 	};
 }

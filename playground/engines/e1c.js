@@ -176,41 +176,6 @@ function playground1cSse(s) {
 	return sum;
 }
 
-function playground1cSseWindow(s, from) {
-	const res = s.native.model.compute(s.native.ctl, s.base);
-	let sum = 0;
-	for (let n = from; n < Math.min(s.N, from + 10); n++) { const d = res[n] - s.target[n]; sum += d * d; }
-	return sum;
-}
-
-// one left-to-right pass: stepped (2nd, 3rd) candidates, 1st derived at its own point
-async function playground1cConstruct(s, mask, yieldControl) {
-	const cfg = playground1cConfig;
-	const ctl = s.native.ctl;
-	const useA = !!(mask & 1);
-	for (let x = 0; x < s.N; x++) {
-		const openB = !!(mask & 2) && x >= cfg.b.unlockFrom;
-		const openC = !!(mask & 4) && !!s.controls[x * 3 + 2].enabled;
-		const surf = playground1cSurface(s, x);
-		const bs = openB ? playground1cStepped.b : [0];
-		let best = Infinity, aBest = 0, bBest = 0, cBest = 0;
-		for (const b of bs) {
-			const cs = openC ? playground1cCandidates(s, x, surf, b, useA, 8) : [0];
-			for (const c of cs) {
-				const out = surf.f00 + b * surf.B1 + c * surf.C1 + b * c * surf.BC;
-				const need = useA ? (s.target[x] - out) / (surf.G0 + c * surf.AG) : 0;
-				const a = useA ? Math.max(cfg.a.min, Math.min(cfg.a.max, Math.round(need))) : 0;
-				ctl.a[x] = a; ctl.b[x] = b; ctl.c[x] = c;
-				let score = playground1cSseWindow(s, x);
-				if (useA) { const miss = need - a; score += 25 * miss * miss; }
-				if (score < best - 1e-12) { best = score; aBest = a; bBest = b; cBest = c; }
-			}
-		}
-		ctl.a[x] = aBest; ctl.b[x] = bBest; ctl.c[x] = cBest;
-		if (yieldControl) await yieldControl();
-	}
-}
-
 // coordinate move: each candidate re-derives the 1st suffix, so moves stay mutually consistent
 function playground1cMove(s, mask, key, x, useA) {
 	const cfg = playground1cConfig;
@@ -232,14 +197,59 @@ function playground1cMove(s, mask, key, x, useA) {
 	for (const v of values) {
 		if (v === keep) continue;
 		ctl[key][x] = v;
-		if (useA) playground1cDeriveSuffix(s, x + 1, true);
+		if (key === 'c') s.native.gainsKnown.fill(0, x);
+		if (useA) playground1cDeriveSuffix(s, x, true);
 		const score = playground1cSse(s);
 		if (score < best - 1e-9) { best = score; bestV = v; changed = true; }
 	}
 	ctl[key][x] = bestV;
-	if (useA) playground1cDeriveSuffix(s, x + 1, true);
-	if (key === 'c') s.native.gainsKnown[x] = 0;
+	if (key === 'c') s.native.gainsKnown.fill(0, x);
+	if (useA) playground1cDeriveSuffix(s, x, true);
 	return changed;
+}
+
+function playground1cMaxErr(s, from, to) {
+	const res = s.native.model.compute(s.native.ctl, s.base);
+	let mx = 0;
+	for (let n = from; n < to; n++) mx = Math.max(mx, Math.abs(res[n] - s.target[n]));
+	return mx;
+}
+
+function playground1cHumanPick(s, x, type, from, to, satisfice) {
+	if (from >= s.N || (satisfice && playground1cMaxErr(s, from, to) <= s.tolerance)) return;
+	const key = 'abc'[type], ctl = s.native.ctl, list = playground1cStepped[key];
+	const cur = ctl[key][x];
+	let k0 = 0;
+	for (let i = 0; i < list.length; i++) if (Math.abs(list[i] - cur) < Math.abs(list[k0] - cur)) k0 = i;
+	let best = Infinity, bestV = cur;
+	for (let d = 0; d < list.length; d++) {
+		for (let sign = 1; sign >= -1; sign -= 2) {
+			if (d === 0 && sign < 0) continue;
+			const k = k0 + sign * d;
+			if (k < 0 || k >= list.length) continue;
+			ctl[key][x] = list[k];
+			const res = s.native.model.compute(ctl, s.base);
+			let sum = 0, mx = 0;
+			for (let n = from; n < to; n++) {
+				const err = Math.abs(res[n] - s.target[n]);
+				if (err > mx) mx = err;
+				sum += err * err;
+			}
+			if (satisfice && mx <= s.tolerance) return;
+			const sc = sum + 1e-6 * d;
+			if (sc < best) { best = sc; bestV = list[k]; }
+		}
+	}
+	ctl[key][x] = bestV;
+}
+
+function playground1cHumanPass(s, x, mask, toOverride, satisfice) {
+	for (let type = 0; type < 3; type++) {
+		if (!(mask & (1 << type)) || !s.controls[x * 3 + type].enabled) continue;
+		const from = toOverride ? x : (type === 1 ? x + 1 : x);
+		const to = toOverride || (from + 1);
+		if (to <= s.N) playground1cHumanPick(s, x, type, from, to, satisfice);
+	}
 }
 
 async function playground1cFit(s, mask, strategy, yieldControl) {
@@ -248,21 +258,42 @@ async function playground1cFit(s, mask, strategy, yieldControl) {
 	for (const control of s.controls) control.value = 0;
 	playground1cSync(s);
 	s.native.gainsKnown.fill(0);
-	await playground1cConstruct(s, mask, yieldControl);
-	if (strategy !== 'human') {
-		const coords = [];
-		for (const [key, from] of [['b', cfg.b.unlockFrom], ['c', cfg.c.unlockFrom], ['a', 0]]) {
-			if (!(mask & (key === 'a' ? 1 : key === 'b' ? 2 : 4))) continue;
-			for (let x = from; x < s.N; x++) coords.push([key, x]);
-		}
-		for (let sweep = 0; sweep < 4; sweep++) {
-			let improved = false;
-			for (const [key, x] of coords) {
-				if (playground1cMove(s, mask, key, x, useA)) improved = true;
-				if (yieldControl) await yieldControl();
+	if (strategy === 'human') {
+		for (let x = 0; x < s.N; x++) {
+			if (yieldControl) await yieldControl();
+			playground1cHumanPass(s, x, mask, 0, true);
+			if (playground1cMaxErr(s, x, x + 1) > s.tolerance) playground1cHumanPass(s, x, mask, 0, true);
+			if (playground1cMaxErr(s, x, x + 1) >= 2 * s.tolerance && x > 0) {
+				playground1cHumanPass(s, x - 1, mask, x + 1, true);
+				playground1cHumanPass(s, x, mask, 0, true);
 			}
-			if (!improved) break;
 		}
+		playground1cWriteBack(s);
+		return;
+	}
+	for (let x = 0; x < s.N; x++) {
+		if (yieldControl) await yieldControl();
+		playground1cHumanPass(s, x, mask, 0, false);
+		playground1cHumanPass(s, x, mask, 0, false);
+		if (playground1cMaxErr(s, x, x + 1) > s.tolerance && x > 0) {
+			playground1cHumanPass(s, x - 1, mask, x + 1, false);
+			playground1cHumanPass(s, x, mask, 0, false);
+		}
+	}
+	s.native.gainsKnown.fill(0);
+	const coords = [];
+	const keys = useA ? [['b', cfg.b.unlockFrom], ['c', cfg.c.unlockFrom]] : [['b', cfg.b.unlockFrom], ['c', cfg.c.unlockFrom], ['a', 0]];
+	for (const [key, from] of keys) {
+		if (!(mask & (key === 'a' ? 1 : key === 'b' ? 2 : 4))) continue;
+		for (let x = from; x < s.N; x++) coords.push([key, x]);
+	}
+	for (let sweep = 0; sweep < 2; sweep++) {
+		let improved = false;
+		for (const [key, x] of coords) {
+			if (playground1cMove(s, mask, key, x, useA)) improved = true;
+			if (yieldControl) await yieldControl();
+		}
+		if (!improved) break;
 	}
 	playground1cWriteBack(s);
 }

@@ -14,7 +14,7 @@ Controls: tool choice (3 cards) + approach toggle (confirm / refute hypothesis) 
 | bioreactor | 0 | 2 | strong evidence, no insight |
 | purse (buy competitor's results) | 2 | 0 | reveals target at the next 2 points; costs 1 coin of 3 per game |
 
-`a1.c = clamp(round(weight.c * intensity * sign), −3, 3)`, `sign` = +1 confirm, −1 refute. Candidates for the solver: 3 tools × 2 signs × 3 intensities + "rest" (0, 0).
+`a1.c = clamp(round(weight.c * intensity * sign), −3, 3)`, `sign` = +1 confirm, −1 refute. Both `randomControls` (target generation) and `skin.candidates(game, 1, x)` enforce the 3-coin `purse` budget over `< x` so generated witnesses never spend > 3 coins and solvers never assume unlimited coins; candidate tuples deduplicate the `(0, 0)` rest state.
 
 Why the purse is fair: strong `k` jump plus partial reveal, but limited coins and no `e` — buying conclusions without evidence leaves `e` behind the target.
 
@@ -26,13 +26,13 @@ Mapped to two values:
 - `a2 = Pr − Th` on both channels with weights `k: 0.6`, `e: 1.0` (practice drives evidence harder than knowledge).
 - `a2r = 2 · (1 − Co)` clamped to 0..2: developing own conclusions reduces the self-amplifying beat (more stable direction), neglecting them makes the 2nd wild.
 
-Candidates: simplex grid with step 0.1 (66 points).
+Candidates: `skin.candidates(game, 2, x)` returns the 66 simplex `(Th, Pr, Co)` tuples (step 0.1, ordered by Manhattan distance from the current triple for `solverHuman`).
 
 Design point: the player cannot have a strong slope and a calm beat at the same time — `Co` costs `Pr`/`Th` share. This is the "balance" of the draft.
 
 ### 3rd: DNA minigame per point
 
-Controls: `a3f` (sequence stability) and `a3t` (fine correction), per channel `k` and `e` with shared `a3f`, separate `a3t`.
+Controls: shared `a3f` (`0..0.4` step `0.05`, sequence stability — capped at `0.4` per plan 0.1 step 7) and separate `a3t.k`, `a3t.e` (`−0.3..0.3` step `0.05`, fine correction).
 
 Played through the plan 0.1 minigame contract:
 - `ideal` = solverBest for 3rd at x; `current` = 0 (no correction) or the previous month's value.
@@ -78,15 +78,15 @@ The simplex widget belongs to sliders.js (plan 0.1 control kind `simplex`).
 
 ## 6. steps
 
-1. skin-lab.js map + candidates + randomControls; solvability with 3rd solved by solver (minigame bypassed, `p = 1`) passes plan 0.1 acceptance.
-2. experiment: solvability with simulated players `p ∈ {1, 0.9, 0.75}` for 3rd; log solved fraction per p.
-3. notebook renderer + reveal -> visual check.
-4. mg-dna.js -> visual check of helix feedback.
+1. `skin-lab.js` map + stateful `skin.candidates` + `randomControls` (both enforcing `<= 3` purse coins); `solvability.js`, `recovery.js`, and `human.js` (`p = 1`) pass plan 0.1 / 0.2 acceptance.
+2. experiment: run `solvability.js` and `human.js` with simulated DNA players `p ∈ {1, 0.9, 0.75}` for 3rd; log `solved` and `win` per `p`.
+3. notebook renderer + standing next-month journal trend cue + purse reveal -> visual check.
+4. `mg-dna.js` -> visual check of helix feedback.
 5. finale, worklog.
 
 ## 7. validation
 
-- L1: solvability (`p = 1`) within acceptance; `p = 0.75` should still reach solved ≥ 0.6 — an imperfect DNA player can publish, a perfect one gets the own theory tier.
+- L1: `solvability.js`, `recovery.js`, and `human.js` (`p = 1` within `0.70..0.90` human `solved` and `win < 0.60`; at `p = 0.75`, `human.js` still reaches `solved >= 0.60` so an imperfect DNA player can publish while high accuracy earns the own-theory tier).
 - manual pass list:
   - purse visibly jumps the hypothesis diagram and shows the competitor figure.
   - simplex: pulling `Co` up calms the scatter wobble over the next months but slows progress.

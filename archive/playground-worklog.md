@@ -1,5 +1,16 @@
 # Playground worklog
 
+## balance.1 — human-like solver audit, engine balance, and next-plan review
+- changed: `prototype/1/1-e/solver.js`, `experiments/human.js`, `playground/engines/e1e.js` — fix; single-control outward satisficing, early phase skip, `[x-1, x+1)` `back-1` + re-settle `x`, `win`/`exact0` metrics.
+- changed: `prototype/1/1-b/src/game/model.js`, `playground/engines/e1b.js` — balance/fix; paced stage-3 `randomParams` (`40/40` proven impossible on `1st` and `1st+2nd`) + outward-satisficing `humanStep`/`humanFit`.
+- changed: `prototype/1/1-a/src/game/{model,generator}.js`, `components/aside.js`, `1-a/index.html`, `playground/engines/e1a.js` — balance/fix; `R1=±4 step 0.5`, `R3=0..0.6`, stronger `w2` + `only13` rejection (`0` degraded), preallocated `e1a` buffers, outward-satisficing `human` + suffix-rederiving `auto`.
+- changed: `playground/engines/{e1c,eqwen}.js`, `prototype/1/2-qwen-3.8-max/src/game/game.js`, `index.html`, `playground/test/{load,contract,browser}.js` — fix; causal outward-satisficing `human`, downstream gain-cache invalidation (`1-c`), `Q3_simulateTo` zero-alloc kernel (`qwen` 100× faster), tab/comment hygiene.
+- changed: `plan-playground.md`, `playground/contract.md`, `AGENTS.md`, `prototype/1/1-e/plan-{0.2,1.1,1.3,1.4,1.5}*.md`, `findings*` — design; upper-bound perfection diagnostic, `a3f <= 0.4` caps, turn-mode 2nd observability, stateful tuple `skin.candidates`.
+- validation: `npm test` pass (`contract_pass=1 sessions=435 fits=230`, `browser_pass=1 page_errors=0 external_requests=0`); `1-b/scripts/verify.mjs 40` `40/40` proven; `1-e` smokes + `human.js` (`solved=0.89 win=0.05 exact0=0.321 max=0.598`); all 7 engines `human` matched `0.70..0.90`, `auto >= human`.
+- decision: `human` emulates a typical bounded player (outward single-slider satisficing, no grinding, `[x-1, x]` `back-1`), never brute-force optimization; rebalanced `1-a` and `1-b` where 100% solves exposed generator/solver defects.
+- pitfalls: `1st+3rd` bypassed `2nd` 50/50 in `1-a` under `R1=±9, R3=0..1`; `back-1` without `[x-1, x]` windowing unsettled `x`; stale `gainsKnown` broke `1-c` `auto` -> findings.
+- next: implement `skin.candidates(game, type, x)` (`{ ids, tuples }`) + `cards.js` in `prototype/1/1-e` (`plan 0.2` step 1) to unblock `plan 1.1` Journey skins.
+
 ## engine.3a — experimental alternatives: 1-c A/B/C
 - changed: `playground/engines/e1c.js` — feature; three adapters over the real 1-c rng/models/model-a/b/c sources: shared flat controls (integer 1st, 0.25-step 2nd from x>=5, 0.05-step 3rd from x>=9, tolerance 0.05), exact witness replay, model-B counterfactual influences with the interaction remainder folded into the 3rd channel, probe-measured fit (per-point response surface, landing-candidate pruning, 1st-suffix re-deriving coordinate sweeps), yields per point and coordinate.
 - changed: `index.html`, `playground/registry.js` — feature; load the 1-c native sources and the adapter, three more catalogue entries (6 total). help.js stays unloaded: its descent is private and its multistart uses unseeded Math.random.

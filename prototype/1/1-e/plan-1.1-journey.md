@@ -27,9 +27,11 @@ Windows are the plan 0.1 defaults: 1st everywhere, 2nd from day 4, 3rd from day 
 
 ## 4. 3rd: tools
 
-| skin | damping control (`a3f`) | trim control (`a3t`) |
+`a3f` stays capped at `0.4` (plan 0.1 step 7) so a single stop cannot erase arbitrary upstream waves and `back-1` recovery retains its 2–3 stop horizon.
+
+| skin | damping control (`a3f`, `0..0.4` by `0.08`) | trim control (`a3t`, `−0.3..0.3` by `0.05`) |
 |---|---|---|
-| gold | pan: none / coarse sieve / fine sieve / sluice / shaking table / centrifuge (0..1 by 0.2) | detector sensitivity knob −0.3..0.3 |
+| gold | pan: none / coarse sieve / fine sieve / sluice / shaking table / centrifuge | detector sensitivity knob −0.3..0.3 |
 | photo | stabilizer: none / hand / monopod / tripod / gimbal / slider rail | exposure compensation −0.3..0.3 (shown as −1.5..+1.5 EV) |
 
 ## 5. indicators (render)
@@ -48,8 +50,10 @@ Photo, per point: a procedural landscape thumbnail (sky gradient, horizon, sun, 
 
 ## 6. reveal and hints
 
-- gold: "geologist's rumour" — `result` hint for the next point, sign only ("ore is richer ahead").
-- photo: postcard (full visual target at the current stop only), plus `adj` hint at strength "sign only" after two failed stops in a row.
+Because `2nd` acts starting at `x + 1` while turn mode hides future stops, both skins give a 1-step forward cue alongside current-stop feedback (plan 0.2 observability invariant):
+
+- gold: "geologist's rumour" — `result` trend cue for `x + 1`, sign + rough strength ("ore vein rises ahead"), plus water-ripple preview while dragging the route slider.
+- photo: current-stop reference postcard (`target[x]`) plus a next-stop itinerary note ("tomorrow: bright alpine ridge" = direction of `target[x + 1] − y[x + 1]`) so the training slider has live directional feedback; `adj` sign hint unlocks after two failed stops in a row.
 
 ## 7. finale
 
@@ -67,21 +71,23 @@ Gold theory text is assembled from solved points: each solved site contributes o
 
 | file | owns | edit for |
 |---|---|---|
+| cards.js | seeded sign-grouped card shuffle and candidate lookup | shared card-deck helpers (plans 1.1, 1.4, 1.5) |
 | skin-gold.js | gold tables, map, pan renderer, finale | gold fiction and visuals |
 | skin-photo.js | photo tables, map, landscape renderer, finale | photo fiction and visuals |
 
-Shared logic between the two (card shuffle within sign groups) lives in cards.js (plan 0.1), because both plan 1.4 and plan 1.5 also need shuffled cards. No `journey.js` junk drawer.
+No `journey.js` junk drawer.
 
 ## 9. steps
 
-1. skin-gold.js: tables + map + candidates + randomControls; L1 `solvability.js --skin gold` passes the plan 0.1 acceptance.
-2. gold renderer + finale -> visual check.
-3. skin-photo.js same steps; postcard reveal.
-4. worklog, file map.
+1. `cards.js` + `skin.candidates` hook in `solver.js` (plan 0.2 step 1).
+2. `skin-gold.js`: tables + map + candidates + randomControls; L1 `solvability.js`, `recovery.js`, and `human.js` pass acceptance.
+3. gold renderer + rumour cue + finale -> visual check.
+4. `skin-photo.js`: same steps; postcard + next-stop itinerary cue -> visual check.
+5. worklog, file map.
 
 ## 10. validation
 
-- L1: solvability per skin (same acceptance as plan 0.1; the cards are a reshuffle of the canonical grid, so numbers must match the debug skin within 5%).
+- L1: `solvability.js`, `recovery.js`, and `human.js` per skin (`solved` in `0.75..0.92`, `win < 0.60`, `recovery` median `2..3`; reshuffled cards match `skin-debug` within 5%).
 - manual pass list:
   - picking a positive-group card visibly enriches the pan at that day and fades over ~3 days.
   - a strong path slider looks good for 1–2 days, then the water shakes / photos blur and get worse.

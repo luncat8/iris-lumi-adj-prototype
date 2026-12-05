@@ -54,7 +54,11 @@ getObj().data().action()
 	playground/main.js — composition and boot wiring; index.html owns script order.
 	playground/session.js — active session, user actions, render orchestration.
 	playground/registry.js — runnable engine catalogue.
-	playground/engines/e1b.js — native 1-b adapter, evidence, availability-aware search.
+	playground/engines/e1b.js — native 1-b adapter, exhaustive/witness evidence, human/auto fit.
+	playground/engines/e1a.js — native 1-a adapter, heuristic subset evidence, human/auto fit.
+	playground/engines/e1e.js — native 1-e debug-skin adapter, experimental evidence, human/auto fit.
+	playground/engines/e1c.js — native 1-c A/B/C adapters, witness evidence, human/auto fit.
+	playground/engines/eqwen.js — native qwen (`Q3_`) adapter, greedy subset evidence, human/auto fit.
 	playground/colors.js / subpoints.js — numeric palette / seeded availability masks.
 	playground/gui-chart.js — canvas, scales, geometry and point readout.
 	playground/gui-grid.js / gui-slider.js — aligned columns / stepped input and ghosts.

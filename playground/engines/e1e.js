@@ -80,7 +80,7 @@ async function playground1eFit(s, mask, strategy, yieldControl) {
 	levelApplyAll(game);
 	for (let x = 0; x < s.N; x++) {
 		if (yieldControl) await yieldControl();
-		if (strategy === 'human') solverHumanPoint(game, x);
+		if (strategy === 'human') solverHumanPoint(game, x, mask);
 		else solverBest(game, x, mask);
 	}
 	levelApplyAll(game);

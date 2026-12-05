@@ -72,7 +72,7 @@ edit for: static structure and engine dependency loading -->
 		<details class="pg-help"><summary>How the adjustments work</summary>
 			<p>The active engine's three adjustment types are summarized above the plot; each engine keeps its native ranges and puzzle generator.</p>
 			<p>Adjustments affect only their point and the future. All samples must be within tolerance, not just the points with sliders. “3rd at 30%” retains a seeded selection of 3rd controls and builds a reachable target from that selection. Changing level options starts a fresh puzzle.</p>
-			<p>Auto-fit searches from zero without reading the stored solution. Human-like searches left to right without refinement; the other buttons refine the whole curve afterwards. These are best-effort searches, not proofs that a failed fit is impossible.</p>
+			<p>Auto-fit searches from zero without reading the stored solution. Human-like emulates a typical player left to right (adjusting 1st → 2nd → 3rd one slider at a time, moving on once within tolerance, retrying once, and stepping back at most one point on large errors); the other buttons optimize across the whole curve. These are heuristic searches, not proofs that a failed fit is impossible.</p>
 		</details>
 	</main>
 	<script src="prototype/1/1-b/src/game/model.js"></script>
@@ -89,7 +89,6 @@ edit for: static structure and engine dependency loading -->
 	<script src="prototype/1/1-c/model-a.js"></script>
 	<script src="prototype/1/1-c/model-b.js"></script>
 	<script src="prototype/1/1-c/model-c.js"></script>
-	<!-- engine.3b (qwen) real native math; named Q3_ to stay collision-free in this shared context -->
 	<script src="prototype/1/2-qwen-3.8-max/src/game/game.js"></script>
 	<script src="playground/colors.js"></script>
 	<script src="playground/subpoints.js"></script>

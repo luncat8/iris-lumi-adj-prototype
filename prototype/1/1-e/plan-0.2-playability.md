@@ -5,80 +5,97 @@ every skin, complementing the perfect-solver solvability test. Built on plan 0.1
 
 ## 1. goal
 
-Each skin (plans 1.1, 1.3, 1.4, 1.5) must be not only *solvable* by a perfect solver
-(`experiments/solvability.js`) but *playable* by a typical player. This plan defines the
-human-like playthrough as that playability gate, its metrics, and its acceptance per skin.
+Each skin (plans 1.1, 1.3, 1.4, 1.5) must be not only *solvable* by a strong optimizer
+(`experiments/solvability.js`) but *playable* by a typical player without being trivial.
+This plan defines the human-like playthrough, its metrics, its upper- and lower-bound
+acceptance rules, and the `skin.candidates` extension needed for non-range controls.
 
-## 2. what the human-like solver does (solver.js, plan 0.1 step 8)
+## 2. what the human-like solver does (`solver.js`)
 
-`solverHuman(game)` plays a level the way a player does, from rest to the last point:
+`solverHuman(game, mask)` plays a level from rest to the last point the way a bounded
+player does, never solving at any cost:
 
-- per point `x`, phase order **1st -> 2nd -> 3rd**; each phase picks only that type's controls;
-- each type is scored at the point where it acts: **1st/3rd at x, 2nd at x+1** (the engine
-  gives 2nd zero same-point authority, so a same-point score leaves a2 at its biased default);
-- coarse-to-fine over the type's grid with a **short-sighted score** (no rollout): the player
-  is not omniscient and does not plan the far future;
-- a **solved** point (loss < 1) is accepted as-is — not ground toward exact zero;
-- an unsolved point is **retried once** (a second phase-ordered pass = coordinate descent
-  from the now-set state, deterministic yet still improving);
-- a **clearly wrong** point (loss >= 2 after the retry) is **repaired at the previous point**
-  (back-1) — the only going-back the player does.
+- per point `x`, phase order **1st -> 2nd -> 3rd**; each phase touches only open controls
+  of that type;
+- **one control at a time**, dragged **outward step-by-step** (`0, +1, -1, +2, -2...`) from
+  its current value rather than evaluating multi-control Cartesian grids (`a3f × a3t`);
+- short-sighted window where each type first acts: **1st/3rd at `[x, x+1)`, 2nd at
+  `[x+1, x+2)`** (the engine gives 2nd zero authority at `x`);
+- **satisficing**: if the watched window already has loss `< HUMAN_SMALL` (`1.0`), the
+  control is left untouched; while dragging outward, probing stops as soon as loss drops
+  below `HUMAN_SMALL` instead of grinding points to exact zero;
+- **one retry**: if point `x` still has loss `>= HUMAN_SMALL` after the three phases, run
+  one more phase-ordered pass at `x`;
+- **back-1 repair**: if point `x` still has loss `>= HUMAN_BIG` (`2.0`) and `x > 0`, step
+  back to `x - 1` watching `[x - 1, x + 1)` (so repairing `x` does not blow up `x - 1`),
+  propagate forward, and re-settle `x` once.
 
-## 3. why it complements solvability
+## 3. why both lower and upper bounds matter
 
-| test | question | answers |
+| test | question | catches |
 |---|---|---|
-| `solvability.js` | can a perfect solver reach the target with a given type mask? | is the level *solvable* |
-| `human.js` | can a typical player, following phase order and the back-1 rule, reach the target? | is the level *playable* |
+| `solvability.js` | can `solverAuto` reach the target with each type mask? | broken reachability or bypassable adjustment types |
+| `human.js` (lower bound) | does `solverHuman` reach enough points (`solved >= 0.70`)? | opaque mappings, colliding effects, dead controls |
+| `human.js` (upper bound) | does `solverHuman` avoid 100% perfection (`win < 0.60`, modest `exact0`)? | over-strong solver or trivial level generator |
 
-A skin that is solvable but not playable (human solved too low) is a difficulty/design
-defect. A skin that is playable but barely solvable signals the target is too easy.
+If `solverHuman` matches 100% of every point across seeds (`win = 1.00` or `exact0` near
+`1.0`), either the solver is cheating (joint grid search, analytical oracle, zero-grinding)
+or the game/skin is under-tuned (e.g. wide 1st range or uncapped 3rd bypassing 2nd).
 
-## 4. metrics (experiments/human.js, one line per run)
+## 4. metrics (`experiments/human.js`, one line per run)
 
-- `solved`: fraction of points with loss < 1 after the playthrough.
+- `solved`: mean fraction of points with loss `< 1` across seeds.
+- `win`: fraction of seeds where *every* point has loss `< 1` (`solved === 1`).
+- `exact0`: mean fraction of channel-samples with `|err| < 1e-6` (grinding detector).
 - `band1/band2/band3`: mean `|err|` per unlock band.
-- `max`: worst point loss.
-- optional `retry`/`back1` rates: how often the player retried and went back — direct
-  playthrough evidence of the back-1 rule under normal play (`experiments/recovery.js`
-  tests it after a forced perturbation; this tests it in the natural flow).
+- `max`: mean worst-point error (`|err|`, in tolerance multiples when divided by `tol`).
 
-## 5. acceptance per skin
+## 5. acceptance invariants per skin
 
-- `solved` in a target band chosen per skin difficulty (e.g. 0.70..0.90 for a normal skin,
-  higher for an easy skin). Below the band: too hard / controls too coarse. Above: too easy.
-- `band1` mean ~ 0 (1st-only early points are reached by the 1st phase alone).
-- no single band mean runaway: a band mean >= 4·tol means that band's levers are not enough
-  for a player, even though a perfect solver may reach it.
+- `solved` inside the skin's target band (`0.70..0.92` for standard skins): below = too
+  hard or under-responsive controls; `win > 0.60` or `solved > 0.96` = too easy.
+- `exact0` stays bounded (`< 0.50` on curved targets; near `band1` share on flat baselines).
+- `band1` mean `~ 0` (early 1st-only points are reachable by 1st alone), and no band mean
+  runs away (`>= 4 * tol`).
+- **turn-mode 2nd observability**: because 2nd acts starting at `x + 1` while `turn.js`
+  hides future points, every hidden-curve skin must show a 1-step forward cue or outgoing
+  subculture/preview state during phase 2 at `x`; otherwise `solverHuman` scores `x + 1`
+  using information invisible to a human player.
 
-## 6. extending to skins with non-range controls
+## 6. extending to skins with non-range or coupled controls
 
-`solverHuman` reuses `solverCollect`/`solverCoarse`/`solverFine`/`solverNext`/`solverSet`,
-which assume plain ranges (`ctrlSteps`/`ctrlValue`). Plan 1.1 cards (choice) and plan 1.3
-simplex need `skin.candidates` (named in plan 0.1 section 6, unimplemented):
+`skin-debug` uses independent linear ranges (`ctrlSteps`/`ctrlValue`), whereas upcoming
+skins introduce discrete cards (`plan 1.1`), stateful budgets + coupled simplexes
+(`plan 1.3`: 3-coin `purse`, `Th + Pr + Co = 1`), and multi-trait donor cards (`plan 1.5`).
+`skin.candidates(game, type, x)` handles all of them uniformly:
 
-- `solverCollect` returns the candidate list per control for the type and point;
-- `solverCoarse`/`solverFine`/`solverNext` iterate candidate indices;
-- `solverSet` writes candidate values back to `ctrl`.
-
-Without it neither the human-like nor the greedy solver can search card/simplex grids.
+- optional `skin.candidates(game, type, x)` returns `{ ids, tuples }`, where `ids` lists
+  the control ids owned by `type` and `tuples` lists legal value vectors at `(game, x)`
+  (respecting remaining coin budget or seeded per-point donor banks);
+- when omitted, `solver.js` falls back to per-control stepped ranges;
+- `solverBest` searches `tuples` (coarse-to-fine when large, direct scan when `<= 70`);
+- `solverHuman` probes `tuples` outward from the current tuple (or one coupled step at a
+  time) and stops on the first tuple with watched loss `< HUMAN_SMALL`.
 
 ## 7. steps
 
-1. implement `skin.candidates` in solver.js so card and simplex controls are searchable.
-2. per skin: run `experiments/solvability.js` + `experiments/human.js`; tune target
-   generation / control ranges until both pass acceptance.
-3. record each skin's `human-*.log` in `experiments/logs/`; conclusions -> findings.
+1. add `skin.candidates(game, type, x)` support in `solver.js` before `plan 1.1` / `1.3`.
+2. per skin: run `experiments/solvability.js`, `experiments/recovery.js`, and
+   `experiments/human.js`; tune skin tables and generator weights until both solvability
+   separation and human upper/lower bounds hold.
+3. save `experiments/logs/human-<id>.log`; record reusable lessons in
+   `findings-pitfalls-skills.md`.
 
 ## 8. validation
 
-- L1: `node test/sim_smoke.js && node test/dom_smoke.js` (human-like button clicks clean).
-- per skin: solvability + human experiments pass acceptance.
-- manual: the human-like button produces a curve a player could realistically have produced —
-  phase order visible in the slider grid, small residuals accepted, back-1 only on big gaps.
+- L0: `node --check` on touched files.
+- L1: `node test/sim_smoke.js && node test/dom_smoke.js` + `solvability.js`, `recovery.js`,
+  `human.js` per skin.
+- manual: `Human-like` produces a realistic curve — phase order visible, small in-tolerance
+  residuals left intact, `back-1` triggered only on large misses.
 
 ## 9. open questions
 
-- target `solved` band per skin (difficulty tuning is per-skin, so the band is per-skin).
-- expose retry/back-1 rates in `experiments/human.js` output, or keep the solver free of
-  counters and read the behaviour off the resulting curve.
+- exact `solved` and `win` bands for easy narrative skins (`1.1`) vs 3-channel lab skins (`1.4`).
+- for coupled simplex controls (`1.3`), order outward human probes by Manhattan distance on
+  `(Th, Pr, Co)` from the current slider triple.

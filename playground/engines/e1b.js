@@ -75,9 +75,19 @@ function playground1bEvaluate(s) {
 
 async function playground1bFit(s, mask, strategy, yieldControl) {
 	const use = { a: !!(mask & 1), b: !!(mask & 2), c: !!(mask & 4) };
-	const choices = ranges(use);
 	const p = zeroParams(s.native.K);
 	const keys = ['a', 'b', 'c'];
+	if (strategy === 'human') {
+		const idx = { a: 0, b: 1, c: 2 };
+		const open = (k, key) => use[key] && s.controls[k * 3 + idx[key]].enabled;
+		for (let k = 0; k < s.native.K; k++) {
+			humanStep(p, k, s.native.K, s.native.goal, s.native.buffer, open);
+			if (yieldControl) await yieldControl();
+		}
+		for (let k = 0; k < s.native.K; k++) for (let type = 0; type < 3; type++) s.controls[k * 3 + type].value = p[keys[type]][k];
+		return;
+	}
+	const choices = ranges(use);
 	const zero = [0];
 	const score = (start, end) => sse(p, s.native.K, s.native.goal, s.native.buffer, start, end);
 	for (let k = 0; k < s.native.K; k++) {
@@ -94,25 +104,23 @@ async function playground1bFit(s, mask, strategy, yieldControl) {
 		p.a[k] = aBest; p.b[k] = bBest; p.c[k] = cBest;
 		if (yieldControl) await yieldControl();
 	}
-	if (strategy !== 'human') {
-		let best = score(0, s.N);
-		for (let sweep = 0; sweep < 16; sweep++) {
-			let improved = false;
-			for (let k = 0; k < s.native.K; k++) for (let type = 0; type < 3; type++) {
-				if (!s.controls[k * 3 + type].enabled || !(mask & (1 << type))) continue;
-				const key = keys[type];
-				let keep = p[key][k];
-				for (const value of choices[key]) {
-					p[key][k] = value;
-					const error = score(0, s.N);
-					if (error >= best - 1e-12) continue;
-					best = error; keep = value; improved = true;
-				}
-				p[key][k] = keep;
+	let best = score(0, s.N);
+	for (let sweep = 0; sweep < 16; sweep++) {
+		let improved = false;
+		for (let k = 0; k < s.native.K; k++) for (let type = 0; type < 3; type++) {
+			if (!s.controls[k * 3 + type].enabled || !(mask & (1 << type))) continue;
+			const key = keys[type];
+			let keep = p[key][k];
+			for (const value of choices[key]) {
+				p[key][k] = value;
+				const error = score(0, s.N);
+				if (error >= best - 1e-12) continue;
+				best = error; keep = value; improved = true;
 			}
-			if (yieldControl) await yieldControl();
-			if (!improved) break;
+			p[key][k] = keep;
 		}
+		if (yieldControl) await yieldControl();
+		if (!improved) break;
 	}
 	for (let k = 0; k < s.native.K; k++) for (let type = 0; type < 3; type++) s.controls[k * 3 + type].value = p[keys[type]][k];
 }

@@ -82,7 +82,7 @@ async function run() {
 		engine.evaluate(s); validate(s);
 		if (!subpoints) {
 			const native = api.makeLevel(71, 8, stage, 'curve');
-			const params = api.sequentialFit(native.gStar, 8, { a: true, b: stage >= 2, c: stage >= 3 }, 1);
+			const params = api.humanFit(native.gStar, 8, { a: true, b: stage >= 2, c: stage >= 3 });
 			close(s.result, native.base.map((v, n) => v + api.simulate(params, 8).g[n]));
 		}
 		for (const control of s.controls) Object.defineProperty(control, 'solution', { get() { throw new Error('Solver read stored witness'); } });
@@ -142,12 +142,12 @@ async function run() {
 
 	const oneA = api.engines['1-a'];
 	assert.equal(JSON.stringify(oneA.capabilities), JSON.stringify({ stages: false, tasks: ['curve'], pointCounts: [12], subpoints: true, human: true }));
-	const evidenceA = api.oneAEvidence({ only1: { bestMaxAbs: 10.5 }, only12: { bestMaxAbs: 12 }, only13: { bestMaxAbs: 4.2 }, degraded: false });
+	const evidenceA = api.oneAEvidence({ only1: { bestMaxAbs: 5.5 }, only12: { bestMaxAbs: 6.2 }, only13: { bestMaxAbs: 5.1 }, degraded: false });
 	assert.equal(evidenceA.kind, 'witness');
 	assert.match(evidenceA.detail, /1st alone.*→ rejected/);
-	assert.match(evidenceA.detail, /not exhaustive/);
-	assert.match(api.oneAEvidence({ only1: { bestMaxAbs: 8.9 }, only12: { bestMaxAbs: 12 }, only13: { bestMaxAbs: 4.2 }, degraded: true }).detail, /not rejected/);
-	assert.match(api.oneAEvidence({ only1: { bestMaxAbs: 8.9 }, only12: { bestMaxAbs: 12 }, only13: { bestMaxAbs: 4.2 }, degraded: true }).detail, /gate unmet/);
+	assert.match(evidenceA.detail, /1st\+3rd.*→ rejected heuristically, not exhaustive/);
+	assert.match(api.oneAEvidence({ only1: { bestMaxAbs: 3.9 }, only12: { bestMaxAbs: 6.2 }, only13: { bestMaxAbs: 3.8 }, degraded: true }).detail, /not rejected/);
+	assert.match(api.oneAEvidence({ only1: { bestMaxAbs: 3.9 }, only12: { bestMaxAbs: 6.2 }, only13: { bestMaxAbs: 3.8 }, degraded: true }).detail, /gate unmet/);
 	for (const subpoints of [false, true]) for (const seed of [0, 19, 20261203, 4294967295]) {
 		const config = { points: 12, stage: 3, task: 'curve', subpoints };
 		const s = create(seed, config, oneA);
@@ -187,10 +187,10 @@ async function run() {
 		await oneA.fit(s, 7, 'auto');
 	}
 	const causalA = create(3, { points: 12, stage: 3, task: 'curve', subpoints: false }, oneA);
-	causalA.controls[1].value = 4;
+	causalA.controls[1].value = 2.5;
 	oneA.evaluate(causalA);
 	const beforeA = values(causalA.result);
-	causalA.controls.find(control => control.x === 5 && control.type === 0).value = 5;
+	causalA.controls.find(control => control.x === 5 && control.type === 0).value = 3.5;
 	oneA.evaluate(causalA);
 	for (let n = 0; n < 5; n++) assert.equal(causalA.result[n], beforeA[n]);
 	assert.ok(causalA.result.some((value, n) => n >= 5 && Math.abs(value - beforeA[n]) > 1e-6));
@@ -417,6 +417,25 @@ async function run() {
 			assert.ok(yields >= 40);
 			assert.deepEqual(cooperative.controls.map(c => c.value), synchronous.controls.map(c => c.value));
 		}
+	}
+	for (const eng of Object.values(api.engines)) {
+		const pts = eng.capabilities.pointCounts.includes(12) ? 12 : eng.capabilities.pointCounts[0];
+		let exactZeroSamples = 0, totalSamples = 0, matchedSamples = 0;
+		for (const seed of [1, 2, 3]) {
+			const hs = create(seed, { points: pts, stage: 3, task: 'curve', subpoints: false }, eng);
+			for (const mask of [3, 7]) {
+				await eng.fit(hs, mask, 'human'); fits++;
+				eng.evaluate(hs); validate(hs, mask);
+			}
+			for (let n = 0; n < hs.N; n++) {
+				const err = Math.abs(hs.result[n] - hs.target[n]);
+				if (err <= hs.tolerance) matchedSamples++;
+				if (err < 1e-6) exactZeroSamples++;
+				totalSamples++;
+			}
+		}
+		assert.ok(matchedSamples > totalSamples * 0.5, `${eng.id} human should solve most samples`);
+		assert.ok(exactZeroSamples < totalSamples, `${eng.id} human must satisfice rather than grind every sample to zero`);
 	}
 	const forward = create(20261203, options);
 	create(20261203, options, oneA);

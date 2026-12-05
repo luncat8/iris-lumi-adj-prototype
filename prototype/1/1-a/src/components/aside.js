@@ -92,7 +92,7 @@ function renderChecks(puzzle) {
 			ok: !checks.only13.passable,
 			title: "1я + 3я",
 			detail: `лучшая из ${checks.only13.attempts} попыток: max|1я| = ${checks.only13.bestMaxAbs.toFixed(1)}`,
-			note: "для справки",
+			note: "поиск",
 		},
 	];
 
