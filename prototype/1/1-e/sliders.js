@@ -11,11 +11,11 @@ function slidersBuild(game, root, onEdit) {
 	slidersDom.rows.length = 0;
 	root.textContent = '';
 	root.style.gridTemplateColumns = `${SLIDERS_LABEL_W}px repeat(${N}, 1fr)`;
-	slidersLabel(root, 'x');
+	slidersLabel(root, game.skin.cards ? 'stop' : 'x');
 	for (let x = 0; x < N; x++) {
 		const h = document.createElement('div');
 		h.className = 'hx';
-		h.textContent = x;
+		h.textContent = game.skin.cards ? x + 1 : x;
 		root.appendChild(h);
 		slidersDom.head.push(h);
 	}
@@ -34,13 +34,22 @@ function slidersRow(game, root, ct, onEdit) {
 	slidersLabel(root, ct.label);
 	for (let x = 0; x < game.level.N; x++) {
 		const cell = document.createElement('div');
-		const input = document.createElement('input');
+		const input = document.createElement(ct.widget === 'card' || ct.choices ? 'select' : 'input');
 		const val = document.createElement('span');
 		cell.className = 'cell';
-		input.type = 'range';
-		input.min = ct.min;
-		input.max = ct.max;
-		input.step = ct.step;
+		if (ct.widget === 'card') {
+			for (let i = 0; i < game.skin.cards.length; i++) {
+				const card = game.skin.cards[i], option = new Option(card.name, i - 3);
+				option.title = card.flavour;
+				input.append(option);
+			}
+		} else if (ct.choices) {
+			for (let i = 0; i < ct.choices.length; i++) input.append(new Option(ct.choices[i], ctrlValue(ct, i)));
+		} else {
+			input.type = 'range';
+			input.min = ct.min; input.max = ct.max; input.step = ct.step;
+		}
+		input.title = ct.ends || ct.label;
 		input.addEventListener('input', () => {
 			game.ctrl[ct.id][x] = parseFloat(input.value);
 			onEdit(x);
@@ -72,10 +81,10 @@ function slidersRefresh(game) {
 
 function slidersCell(game, ct, c, x) {
 	const v = game.ctrl[ct.id][x], open = turnEditable(game, ct.type, x);
-	c.input.value = v;
+	c.input.value = ct.choices ? ctrlSnap(ct, v) : v;
 	c.input.disabled = !open;
 	c.cell.classList.toggle('locked', !open);
-	c.val.textContent = slidersFormat(ct, v);
+	c.val.textContent = ct.widget === 'card' ? game.skin.cards[v + 3].flavour : ct.choices ? '' : slidersFormat(ct, ct.scale ? v * ct.scale : v) + (ct.suffix || '');
 	c.val.style.color = v === (ct.def || 0) ? '#666' : '#eee';
 }
 

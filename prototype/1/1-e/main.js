@@ -6,7 +6,8 @@ const $ = id => document.getElementById(id);
 const game = { skin: null, level: null, ctrl: null, adj: null, run: null, mode: 'debug', cursor: 0, phase: 1 };
 
 function mainRefresh() {
-	plotDraw(game);
+	if (game.skin.draw) game.skin.draw(game);
+	else plotDraw(game);
 	slidersRefresh(game);
 	toolbarStatus(game);
 	turnRefresh(game);
@@ -14,7 +15,7 @@ function mainRefresh() {
 }
 
 function mainLevel(seed) {
-	levelStart(game, skinDebug, seed || 1 + Math.floor(Math.random() * 99999), toolbarBaseMode());
+	levelStart(game, toolbarSkin(), seed || 1 + Math.floor(Math.random() * 99999), toolbarBaseMode());
 	turnStart(game);
 	slidersBuild(game, $('grid'), mainEdit);
 	toolbarSync(game);

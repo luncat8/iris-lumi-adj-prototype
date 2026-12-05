@@ -128,6 +128,7 @@ function solverSearch(game, x, list) {
 
 // expects game.run valid up to x (snapshot at x); leaves the best controls at x and run valid up to x+1
 function solverBest(game, x, mask) {
+	if (game.skin.candidates) return solverCandidateBest(game, x, mask);
 	const s = solverScratch, list = solverCollect(game, x, mask, s.list);
 	if (list.length === 0) return -1;
 	const level = game.level;
@@ -208,7 +209,9 @@ function solverHumanPass(game, x, mask, toOverride) {
 		const from = toOverride ? x : (type === 2 ? x + 1 : x);
 		const to = toOverride || (from + 1);
 		if (from >= level.N) continue;
-		for (const ct of game.skin.controls) {
+		const candidates = game.skin.candidates && game.skin.candidates(game, type, x);
+		if (candidates) solverHumanTuples(game, x, candidates, from, to);
+		else for (const ct of game.skin.controls) {
 			if (ct.type === type) solverHumanCtrl(game, x, ct, from, to);
 		}
 	}
@@ -230,6 +233,126 @@ function solverHuman(game, mask = SOLVER_ALL) {
 	levelApplyAll(game);
 	for (let x = 0; x < game.level.N; x++) solverHumanPoint(game, x, mask);
 	levelApplyAll(game);
+}
+
+// Candidate groups are atomic; uncoupled range controls remain independent dimensions.
+function solverGroups(game, x, mask) {
+	const groups = [];
+	if (x >= game.level.N) return groups;
+	for (let type = 1; type <= 3; type++) {
+		if (!(mask & solverTypeBit(type)) || !levelOpen(game.level, type, x)) continue;
+		const candidates = game.skin.candidates(game, type, x);
+		if (candidates) {
+			groups.push({ type, ids: candidates.ids, tuples: candidates.tuples });
+			continue;
+		}
+		for (const ct of game.skin.controls) {
+			if (ct.type !== type) continue;
+			groups.push({ range: true, ids: [ct.id], tuples: Array.from({ length: ctrlSteps(ct) }, (_, k) => [ctrlValue(ct, k)]) });
+		}
+	}
+	return groups;
+}
+
+function solverTupleSet(game, x, group, tuple) {
+	for (let j = 0; j < group.ids.length; j++) game.ctrl[group.ids[j]][x] = tuple[j];
+}
+
+function solverCandidateRollout(game, x, mask) {
+	const next = x + 1, level = game.level;
+	const groups = solverGroups(game, next, mask & solverTypeBit(SOLVER_ROLLOUT_TYPE));
+	const saved = groups.map(group => group.ids.map(id => game.ctrl[id][next]));
+	let best = Infinity;
+	function visit(j) {
+		if (j < groups.length) {
+			for (const tuple of groups[j].tuples) {
+				solverTupleSet(game, next, groups[j], tuple);
+				visit(j + 1);
+			}
+			return;
+		}
+		game.skin.map(game.ctrl, next, game.adj, level);
+		simRun(game.run, level, game.adj, next, next + 1);
+		best = Math.min(best, solverScore(game, next, next + 1));
+	}
+	visit(0);
+	for (let j = 0; j < groups.length; j++) solverTupleSet(game, next, groups[j], saved[j]);
+	game.skin.map(game.ctrl, next, game.adj, level);
+	return best;
+}
+
+function solverCandidateBest(game, x, mask) {
+	const groups = solverGroups(game, x, mask), level = game.level;
+	if (!groups.length) return -1;
+	const list = solverCollect(game, x, mask, []), indices = groups.map(() => 0);
+	const best = indices.slice(), values = groups.map(() => null);
+	let bestScore = Infinity, center;
+	function search(j, fine) {
+		if (j < groups.length) {
+			const descriptor = groups[j];
+			const group = descriptor.type ? game.skin.candidates(game, descriptor.type, x) : descriptor;
+			if (!group || !group.tuples.length) return;
+			const last = group.tuples.length - 1;
+			const stride = !descriptor.range && group.tuples.length <= 70 ? 1 : Math.max(1, Math.ceil(last / SOLVER_COARSE));
+			const lo = fine ? Math.max(0, Math.min(last, center[j]) - stride + 1) : 0;
+			const hi = fine ? Math.min(last, center[j] + stride - 1) : last;
+			const saved = group.ids.map(id => game.ctrl[id][x]);
+			for (let k = lo; k <= hi; k += fine ? 1 : stride) {
+				indices[j] = k;
+				solverTupleSet(game, x, group, group.tuples[k]);
+				game.skin.map(game.ctrl, x, game.adj, level);
+				simRun(game.run, level, game.adj, x, x + 1);
+				search(j + 1, fine);
+			}
+			solverTupleSet(game, x, group, saved);
+			return;
+		}
+		game.skin.map(game.ctrl, x, game.adj, level);
+		simRun(game.run, level, game.adj, x, x + 1);
+		const score = solverScore(game, x, x + 1) + (x + 1 < level.N ? solverCandidateRollout(game, x, mask) : 0) + solverBias(game, x, list);
+		if (score < bestScore) {
+			bestScore = score;
+			for (let i = 0; i < best.length; i++) {
+				best[i] = indices[i];
+				values[i] = groups[i].ids.map(id => game.ctrl[id][x]);
+			}
+		}
+	}
+	search(0, false);
+	center = best.slice();
+	if (groups.some(g => g.range && g.tuples.length > SOLVER_COARSE + 1 || !g.range && g.tuples.length > 70)) search(0, true);
+	if (!Number.isFinite(bestScore)) {
+		game.skin.map(game.ctrl, x, game.adj, level);
+		simRun(game.run, level, game.adj, x, Math.min(level.N, x + 2));
+		return -1;
+	}
+	for (let j = 0; j < groups.length; j++) solverTupleSet(game, x, groups[j], values[j]);
+	game.skin.map(game.ctrl, x, game.adj, level);
+	simRun(game.run, level, game.adj, x, Math.min(level.N, x + 2));
+	return bestScore;
+}
+
+function solverHumanTuples(game, x, group, from, to) {
+	const level = game.level;
+	if (to > level.N || !group.tuples.length) return;
+	simRun(game.run, level, game.adj, x, to);
+	if (solverHumanLoss(game, from, to) < HUMAN_SMALL) return;
+	const current = group.ids.map(id => game.ctrl[id][x]);
+	const controls = group.ids.map(id => game.skin.controls.find(ct => ct.id === id));
+	const distance = tuple => tuple.reduce((sum, v, j) => sum + Math.abs(v - current[j]) / controls[j].step, 0);
+	const tuples = group.tuples.slice().sort((a, b) => distance(a) - distance(b));
+	let best = tuples[0], bestScore = Infinity;
+	for (const tuple of tuples) {
+		solverTupleSet(game, x, group, tuple);
+		game.skin.map(game.ctrl, x, game.adj, level);
+		simRun(game.run, level, game.adj, x, to);
+		if (solverHumanLoss(game, from, to) < HUMAN_SMALL) return;
+		const score = solverScore(game, from, to) + 1e-6 * distance(tuple);
+		if (score < bestScore) { bestScore = score; best = tuple; }
+	}
+	solverTupleSet(game, x, group, best);
+	game.skin.map(game.ctrl, x, game.adj, level);
+	simRun(game.run, level, game.adj, x, to);
 }
 
 if (typeof module !== 'undefined') module.exports = { solverBest, solverIdeal, solverAuto, solverHuman, solverHumanPoint, solverTypeBit, SOLVER_ALL, SOLVER_MAX_CTRL, HUMAN_SMALL, HUMAN_BIG };

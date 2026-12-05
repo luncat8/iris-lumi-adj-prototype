@@ -49,6 +49,16 @@ function minigameDone(game, x, type, p, onDone) {
 		const cur = game.ctrl[ct.id][x];
 		game.ctrl[ct.id][x] = ctrlSnap(ct, mgHost.ideal[j] + (cur - mgHost.ideal[j]) * r);
 	}
+	const candidates = game.skin.candidates && game.skin.candidates(game, type, x);
+	if (candidates && candidates.tuples.length) {
+		let best = candidates.tuples[0], bestDistance = Infinity;
+		for (const tuple of candidates.tuples) {
+			let distance = 0;
+			for (let j = 0; j < candidates.ids.length; j++) distance += Math.abs(tuple[j] - game.ctrl[candidates.ids[j]][x]);
+			if (distance < bestDistance) { bestDistance = distance; best = tuple; }
+		}
+		for (let j = 0; j < candidates.ids.length; j++) game.ctrl[candidates.ids[j]][x] = best[j];
+	}
 	levelApply(game, x);
 	onDone(p, r);
 }

@@ -7,12 +7,17 @@ const TOOLBAR_AUTO = [
 ];
 const TOOLBAR_CURVES = [['c1', 'c1'], ['c2', 'c2'], ['c3', 'c3'], ['beat', 'beat']];
 
-const toolbarDom = { seed: null, base: null, status: null, note: '', sum: null };
+const toolbarDom = { skin: null, seed: null, base: null, status: null, note: '', sum: null };
 
 function toolbarBuild(root, statusEl, act) {
 	toolbarDom.status = statusEl;
 	toolbarDom.sum = levelSummaryCreate();
 	const lv = toolbarGroup(root, 'level');
+	toolbarDom.skin = document.createElement('select');
+	toolbarDom.skin.title = 'choose a skin';
+	toolbarDom.skin.append(new Option('Debug', 'debug'), new Option('Gold Hunt', 'gold'), new Option('Photo Album', 'photo'));
+	toolbarDom.skin.addEventListener('change', () => act.level(toolbarSeed()));
+	lv.appendChild(toolbarDom.skin);
 	toolbarDom.seed = document.createElement('input');
 	toolbarDom.seed.type = 'number';
 	toolbarDom.seed.style.width = '70px';
@@ -65,12 +70,19 @@ function toolbarSeed() {
 	return Math.max(1, parseInt(toolbarDom.seed.value, 10) || 1);
 }
 
+function toolbarSkin() {
+	if (toolbarDom.skin.value === 'gold') return skinGold;
+	if (toolbarDom.skin.value === 'photo') return skinPhoto;
+	return skinDebug;
+}
+
 function toolbarBaseMode() {
 	return toolbarDom.base.value;
 }
 
 function toolbarSync(game) {
 	toolbarDom.seed.value = game.level.seed;
+	toolbarDom.skin.value = game.skin.id;
 	toolbarDom.base.value = game.level.baseMode;
 }
 

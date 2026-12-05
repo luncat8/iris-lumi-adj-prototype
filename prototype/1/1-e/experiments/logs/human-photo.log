@@ -1,0 +1,2 @@
+mask=human band1=0.000 band2=0.014 band3=0.073 max=0.496 solved=0.90 win=0.05 exact0=0.312 seeds=20 skin=photo
+time_ms=302

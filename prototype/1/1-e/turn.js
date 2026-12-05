@@ -2,7 +2,7 @@
 // edit for: turn rules, phase order, finale display
 
 const TURN_PHASE_NAMES = ['', '1st', '2nd', '3rd'];
-const turnDom = { mode: null, info: null, next: null, mg: null };
+const turnDom = { mode: null, info: null, next: null, mg: null, cue: null };
 
 function turnBuild(root, game, act) {
 	turnDom.mode = document.createElement('select');
@@ -21,7 +21,8 @@ function turnBuild(root, game, act) {
 	turnDom.mg = document.createElement('button');
 	turnDom.mg.title = 'play the minigame instead of setting this adj type directly';
 	turnDom.mg.addEventListener('click', () => turnMinigame(game, act));
-	root.append(turnDom.mode, turnDom.info, turnDom.next, turnDom.mg);
+	turnDom.cue = document.createElement('span');
+	root.append(turnDom.mode, turnDom.info, turnDom.next, turnDom.mg, turnDom.cue);
 }
 
 function turnStart(game) {
@@ -92,7 +93,7 @@ function turnMinigame(game, act) {
 
 function turnFinale(game, act) {
 	const sum = levelSummary(game, levelSummaryCreate(), game.level.N);
-	const f = game.skin.finale(sum, game.level);
+	const f = game.skin.finale(sum, game.level, game);
 	const body = overlayOpen(f.title);
 	const p = document.createElement('p');
 	const btn = document.createElement('button');
@@ -114,6 +115,7 @@ function turnNextLabel(game) {
 function turnRefresh(game) {
 	const turn = game.mode === 'turn';
 	turnDom.mode.value = game.mode;
+	turnDom.cue.textContent = game.skin.cue ? game.skin.cue(game) : '';
 	turnDom.info.textContent = turn ? ` x=${game.cursor} phase=${TURN_PHASE_NAMES[game.phase]} ` : ` focus x=${game.cursor} `;
 	turnDom.next.style.display = turn ? '' : 'none';
 	turnDom.next.textContent = turnNextLabel(game);

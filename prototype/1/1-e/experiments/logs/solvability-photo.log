@@ -1,0 +1,8 @@
+mask=a1 band1=0.000 band2=0.160 band3=0.992 max=3.843 solved=0.35 seeds=20 skin=photo
+mask=a2 band1=1.185 band2=0.480 band3=1.738 max=6.054 solved=0.41 seeds=20 skin=photo
+mask=a3 band1=1.185 band2=1.294 band3=3.095 max=7.886 solved=0.08 seeds=20 skin=photo
+mask=a12 band1=0.000 band2=0.038 band3=0.703 max=4.050 solved=0.68 seeds=20 skin=photo
+mask=a13 band1=0.000 band2=0.160 band3=0.564 max=2.839 solved=0.68 seeds=20 skin=photo
+mask=a23 band1=1.185 band2=0.480 band3=0.445 max=3.413 solved=0.57 seeds=20 skin=photo
+mask=all band1=0.000 band2=0.038 band3=0.067 max=0.715 solved=0.92 seeds=20 skin=photo
+time_ms=20733
