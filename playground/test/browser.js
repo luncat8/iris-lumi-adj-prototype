@@ -44,7 +44,10 @@ async function run() {
 		page.on('request', request => { if (/^https?:/.test(request.url()) && !request.url().startsWith('http://127.0.0.1:')) external.push(request.url()); });
 		const ui = name => page.locator(`[data-ui="${name}"]`);
 		const action = name => page.locator(`[data-action="${name}"]`);
-		const sliders = page.getByRole('slider');
+		const sliders = page.locator('.pg-slider');
+		const gold = name => page.locator(`[data-gold="${name}"]`);
+		const goldAction = name => page.locator(`[data-gold-action="${name}"]`).first();
+		const setPoints = async index => { await ui('points').fill(String(index)); await ui('points').dispatchEvent('input'); };
 		const value = async slider => Number(await slider.getAttribute('aria-valuenow'));
 		const snapshot = () => page.locator('.pg-column').evaluateAll(columns => columns.map(column => ({
 			x: column.querySelector('.pg-point-label').textContent,
@@ -52,6 +55,45 @@ async function run() {
 			controls: [...column.querySelectorAll('[role="slider"]')].map(slider => [slider.getAttribute('aria-valuenow'), slider.getAttribute('aria-disabled'), slider.querySelector('.pg-slider-ghost').style.top]),
 		})));
 		await page.goto(pathToFileURL(path.join(testRoot, 'index.html')).href);
+		assert.equal(await page.locator('#gold-game').isVisible(), true);
+		assert.ok((await page.locator('.gold-navigation').boundingBox()).y < 680, 'Desktop decisions must fit without a large introductory area');
+		assert.equal(await goldAction('advance').isDisabled(), true);
+		assert.equal(await page.locator('[data-gold-control="2"]').isDisabled(), true);
+		const originalCatch = await gold('current').textContent();
+		const originalForecast = await gold('next').textContent();
+		const feed = page.getByRole('slider', { name: 'Feed gate offset', exact: true });
+		await feed.focus(); await feed.press('End');
+		assert.notEqual(await gold('current').textContent(), originalCatch);
+		await page.getByRole('slider', { name: 'Water-flow trim', exact: true }).fill('8');
+		assert.notEqual(await gold('next').textContent(), originalForecast);
+		await goldAction('restore').click();
+		assert.equal(await gold('current').textContent(), originalCatch);
+		await goldAction('wash').click();
+		const recorded = await gold('total').textContent();
+		assert.equal(await goldAction('wash').isDisabled(), true);
+		await goldAction('advance').click();
+		assert.match(await gold('location').textContent(), /STATION 2/);
+		assert.equal(await page.locator('[data-gold-control="2"]').isDisabled(), false);
+		await goldAction('back').click();
+		assert.equal(await gold('total').textContent(), '0.0 g');
+		assert.equal(await goldAction('back').isDisabled(), true);
+		await goldAction('wash').click();
+		assert.equal(await gold('total').textContent(), recorded);
+		await goldAction('advance').click();
+		for (let k = 1; k < 8; k++) { await goldAction('wash').click(); await goldAction('advance').click(); }
+		assert.equal(await gold('summary').isVisible(), true);
+		assert.equal(await feed.isDisabled(), true);
+		await gold('summary').getByRole('button', { name: 'Retry this river' }).click();
+		assert.equal(await gold('summary').isHidden(), true);
+		assert.equal(await gold('current').textContent(), originalCatch);
+		await page.setViewportSize({ width: 390, height: 900 });
+		assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Gold game must fit mobile width');
+		assert.equal(await page.locator('.gold-pocket-assay').isVisible(), true);
+		await feed.fill('-9');
+		assert.match(await gold('current').textContent(), new RegExp((await gold('pocket-current').textContent()).replace('.', '\\.')));
+		await goldAction('restore').click();
+		await page.setViewportSize({ width: 1440, height: 1100 });
+		await page.getByRole('button', { name: 'Curve lab', exact: true }).click();
 		assert.equal(await sliders.count(), 36);
 		assert.equal(await ui('engine').locator('option').count(), 7);
 		assert.match(await ui('evidence-detail').textContent(), /Other pairs and uniqueness are not proved/);
@@ -116,7 +158,8 @@ async function run() {
 		await ui('seed').fill('18'); await ui('seed').press('Tab');
 		await ui('seed').fill('20261203'); await ui('seed').press('Tab');
 		assert.deepEqual(await snapshot(), sparse);
-		await ui('points').selectOption('24');
+		await setPoints(3);
+		assert.equal(await ui('points-value').textContent(), '24');
 		assert.equal(await sliders.count(), 72);
 		assert.equal(await page.locator('[role="slider"][aria-disabled="true"]').count(), 17);
 		await page.evaluate(() => {
@@ -147,7 +190,7 @@ async function run() {
 		assert.notEqual(await ui('seed').inputValue(), '20261203');
 		assert.equal(await ui('message').textContent(), '');
 		await page.setViewportSize({ width: 1440, height: 1100 });
-		await ui('points').selectOption('8');
+		await setPoints(0);
 		await ui('subpoints').uncheck();
 		await ui('seed').fill('-5.9'); await ui('seed').press('Tab');
 		assert.equal(await ui('seed').inputValue(), '0');
@@ -155,6 +198,8 @@ async function run() {
 		for (const input of await page.locator('[data-visibility], [data-influence]').all()) { await input.uncheck(); await input.check(); }
 		const url = `http://127.0.0.1:${server.address().port}/`;
 		await page.goto(url);
+		assert.equal(await page.locator('#gold-game').isVisible(), true);
+		await page.getByRole('button', { name: 'Curve lab', exact: true }).click();
 		assert.equal(await sliders.count(), 36);
 		assert.equal(await ui('seed').inputValue(), '20261203');
 		await action('reveal').click(); await action('apply').click();
@@ -260,10 +305,10 @@ async function run() {
 		assert.equal(await ui('stage').isDisabled(), false);
 		assert.equal(await ui('task').isDisabled(), false);
 		assert.equal(await ui('points').isDisabled(), false);
-		await ui('points').selectOption('12');
+		await setPoints(1);
 		assert.deepEqual(await snapshot(), initial);
 		assert.deepEqual(errors, []); assert.deepEqual(external, []);
-		console.log('browser_pass=1 file_boot=1 http_boot=1 keyboard=1 pointer=1 masks=7 sparse=1 responsive=1 cooperative_fit=1 page_errors=0 external_requests=0');
+		console.log('gold_browser=1 gold_mobile=1 mode_switch=1 points_range=1 browser_pass=1 file_boot=1 http_boot=1 keyboard=1 pointer=1 masks=7 sparse=1 responsive=1 cooperative_fit=1 page_errors=0 external_requests=0');
 	} finally {
 		await browser.close();
 		await new Promise(resolve => server.close(resolve));

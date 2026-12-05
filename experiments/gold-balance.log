@@ -1,0 +1,15 @@
+engine=1-b mask=1 seeds=4 recovery_1p8_pct=64.5 recovery_0p8_pct=32.4 recovery_0p5_pct=17.9 recovery_0p3_pct=8.1
+engine=1-b mask=3 seeds=4 recovery_1p8_pct=96.4 recovery_0p8_pct=89.2 recovery_0p5_pct=83.2 recovery_0p3_pct=76.0
+engine=1-b mask=7 seeds=4 recovery_1p8_pct=100.0 recovery_0p8_pct=100.0 recovery_0p5_pct=100.0 recovery_0p3_pct=100.0
+engine=1-a mask=1 seeds=4 recovery_1p8_pct=26.8 recovery_0p8_pct=14.7 recovery_0p5_pct=11.2 recovery_0p3_pct=9.3
+engine=1-a mask=3 seeds=4 recovery_1p8_pct=95.2 recovery_0p8_pct=87.5 recovery_0p5_pct=80.1 recovery_0p3_pct=70.4
+engine=1-a mask=7 seeds=4 recovery_1p8_pct=99.9 recovery_0p8_pct=99.6 recovery_0p5_pct=99.0 recovery_0p3_pct=97.4
+engine=1-cB mask=1 seeds=4 recovery_1p8_pct=80.9 recovery_0p8_pct=70.4 recovery_0p5_pct=63.0 recovery_0p3_pct=55.1
+engine=1-cB mask=3 seeds=4 recovery_1p8_pct=94.0 recovery_0p8_pct=88.3 recovery_0p5_pct=82.4 recovery_0p3_pct=73.7
+engine=1-cB mask=7 seeds=4 recovery_1p8_pct=99.5 recovery_0p8_pct=97.8 recovery_0p5_pct=95.2 recovery_0p3_pct=90.6
+engine=qwen mask=1 seeds=4 recovery_1p8_pct=73.2 recovery_0p8_pct=65.0 recovery_0p5_pct=59.2 recovery_0p3_pct=51.7
+engine=qwen mask=3 seeds=4 recovery_1p8_pct=60.6 recovery_0p8_pct=53.7 recovery_0p5_pct=48.4 recovery_0p3_pct=41.2
+engine=qwen mask=7 seeds=4 recovery_1p8_pct=98.0 recovery_0p8_pct=94.1 recovery_0p5_pct=89.9 recovery_0p3_pct=83.0
+engine=gold mask=1 seeds=4 recovery_1p8_pct=79.5 recovery_0p8_pct=51.5 recovery_0p5_pct=34.4 recovery_0p3_pct=19.3
+engine=gold mask=3 seeds=4 recovery_1p8_pct=89.8 recovery_0p8_pct=71.0 recovery_0p5_pct=56.1 recovery_0p3_pct=40.6
+engine=gold mask=7 seeds=4 recovery_1p8_pct=100.0 recovery_0p8_pct=100.0 recovery_0p5_pct=100.0 recovery_0p3_pct=100.0

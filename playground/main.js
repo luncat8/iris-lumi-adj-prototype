@@ -13,3 +13,6 @@ const playgroundChartView = playgroundChart($('pg-plot'), playgroundApp.activate
 const playgroundGridView = playgroundGrid($('pg-grid'), playgroundApp.change, playgroundApp.activate);
 
 playgroundApp.boot({ toolbar: playgroundToolbarView, chart: playgroundChartView, grid: playgroundGridView }, playgroundEngines());
+
+const goldExpedition = goldRunModel(goldRiverEngine());
+const goldExpeditionView = goldRunView($('gold-game'), goldExpedition, document.querySelectorAll('[data-mode]'), playgroundRoot, playgroundApp.render);

@@ -5,15 +5,64 @@ edit for: static structure and engine dependency loading -->
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Curve playground · Iris / Lumi</title>
+	<title>Gold run · Iris / Lumi</title>
 	<link rel="stylesheet" href="playground/style.css">
+	<link rel="stylesheet" href="playground/gold.css">
 </head>
 <body>
-	<main id="pg-shell">
+	<main>
+		<header class="gold-header">
+			<strong>Iris / Lumi <span>· Gold sluice</span></strong>
+			<nav aria-label="Experience"><button type="button" data-mode="gold" aria-pressed="true">Gold run</button><button type="button" data-mode="lab" aria-pressed="false">Curve lab</button></nav>
+		</header>
+		<section id="gold-game" aria-label="Gold run">
+			<h1 class="sr-only">Gold run</h1>
+			<div class="gold-runbar"><span data-gold="location"></span><span>Jar <b data-gold="total"></b><small>/ 80 g · goal 68 g</small></span><span data-gold="seed" title="1-b engine · seeded river"></span><button type="button" data-gold-action="new">New river</button></div>
+			<ol class="gold-route" data-gold="route" aria-label="River progress"></ol>
+			<div class="gold-layout">
+				<section class="gold-field" aria-label="Sluice and assay">
+					<div class="gold-scene" role="img" aria-label="Sluice preview: gold caught in the riffles and material lost downstream">
+						<svg viewBox="0 0 720 310" aria-hidden="true">
+							<defs><linearGradient id="gold-water" x2="1" y2="1"><stop stop-color="#476f69"/><stop offset="1" stop-color="#163e42"/></linearGradient><linearGradient id="gold-metal" x2="0" y2="1"><stop stop-color="#84928b"/><stop offset="1" stop-color="#344d49"/></linearGradient></defs>
+							<path d="M0 70Q140 20 270 80T720 55V310H0Z" fill="#d0d6c7"/>
+							<path d="M0 140Q180 80 340 145T720 120V310H0Z" fill="#a4b7a8"/>
+							<g transform="translate(75 40) rotate(7 280 120)"><path d="M0 0H560V225H0Z" fill="#6d6a52"/><path d="M14 8H546V216H14Z" fill="url(#gold-water)"/>
+							<g stroke="#b4d1be" stroke-width="2" opacity=".3"><path d="M20 35H530M30 74H540M15 118H530M25 163H540M20 199H535"/></g>
+							<g fill="url(#gold-metal)" stroke="#b4c0a8" stroke-width="2"><path d="M100 12h12v200h-12zM195 12h12v200h-12zM290 12h12v200h-12zM385 12h12v200h-12zM480 12h12v200h-12z"/></g>
+							<g data-gold="flakes"></g><g data-gold="sediment"></g>
+							<path d="M0 0H560M0 225H560" stroke="#d1bf8c" stroke-width="8"/>
+							<path d="M32 110h40m-12-8 12 8-12 8M510 110h35m-12-8 12 8-12 8" fill="none" stroke="#d9e8d5" opacity=".6" stroke-width="2"/></g>
+							<g fill="#667b68"><ellipse cx="43" cy="274" rx="38" ry="12"/><ellipse cx="662" cy="35" rx="28" ry="10"/></g>
+						</svg>
+						<div class="gold-scene-caption"><span>FEED → CATCH → TAILINGS</span><span data-gold="condition"></span></div>
+					</div>
+					<div class="gold-assays">
+						<div><p class="eyebrow">HERE · TRIAL</p><strong data-gold="current"></strong><small>from 10 g of gravel gold</small><meter data-gold="current-meter" min="0" max="100" low="60" high="85" optimum="100" aria-label="Current recovery"></meter><p data-gold="diagnosis"></p></div>
+						<div><p class="eyebrow">NEXT · FORECAST</p><strong data-gold="next"></strong><small data-gold="next-caption">at its current settings</small><meter data-gold="next-meter" min="0" max="100" low="60" high="85" optimum="100" aria-label="Next station recovery"></meter><p data-gold="forecast"></p></div>
+					</div>
+					<p class="gold-advice" data-gold="advice" role="status"></p>
+				</section>
+				<section class="gold-tools" aria-label="Sluice tools">
+					<div class="gold-card-heading"><h2>Sluice controls</h2><span>1-b · IMPULSE / WAVE / FILTER</span></div>
+					<div class="gold-pocket-assay" aria-live="polite"><span>Here <b data-gold="pocket-current"></b></span><span>Next <b data-gold="pocket-next"></b></span></div>
+					<label class="gold-tool"><span><b>01</b> Feed gate offset <output data-gold="value-0"></output></span><small>Immediate catch shift; a small part carries downstream.</small><input type="range" min="-9" max="9" step="1" value="0" data-gold-control="0" aria-label="Feed gate offset"><span class="gold-scale"><span>− Lower response</span><span>Raise response +</span></span></label>
+					<label class="gold-tool"><span><b>02</b> Water-flow trim <output data-gold="value-1"></output></span><small>Sets trend + turbulence here and downstream.</small><input type="range" min="-9" max="9" step="1" value="0" data-gold-control="1" aria-label="Water-flow trim"><span class="gold-scale"><span>− Lower trend</span><span>Raise trend +</span></span></label>
+					<label class="gold-tool"><span><b>03</b> Settling baffles <output data-gold="value-2"></output></span><small>Calms incoming turbulence, not the trend or waves made here.</small><input type="range" min="0" max="9" step="1" value="0" data-gold-control="2" aria-label="Settling baffles"><span class="gold-scale"><span>0 · Open</span><span>9 · Most damping</span></span></label>
+					<button type="button" class="gold-wash" data-gold-action="wash">Wash & record catch</button>
+					<p class="gold-wash-note" data-gold="wash-note">Trials are free. Wash to put this catch in the jar.</p>
+					<button type="button" class="gold-text-button" data-gold-action="restore">Reset trial</button>
+				</section>
+			</div>
+			<div class="gold-navigation"><button type="button" data-gold-action="back">← Back one station</button><p data-gold="navigation"></p><button type="button" class="primary" data-gold-action="advance">Next station →</button></div>
+			<section class="gold-summary" data-gold="summary" tabindex="-1" hidden><p class="eyebrow">EXPEDITION COMPLETE</p><h2 data-gold="ending"></h2><p data-gold="ending-detail"></p><button type="button" data-gold-action="restart">Retry this river</button></section>
+			<details class="gold-help"><summary>How to read the river</summary><p>Each station contains 10 g of gold. Aim to collect 68 g across eight stations. Trial settings freely, wash to record your catch, then move downstream. The next-station forecast uses its actual settings; it is not an ideal result.</p><p>Gold lost in a trial is not yet lost from the jar. Washing replaces that station's catch, never duplicates it. Returning one station reopens its catch and clears later catches for a redo. Earlier stations are locked.</p><p>Under the hood, the same impulse, growing-wave and filter model as the 1-b curve lab drives this river. Flow introduces a wave at every station; baffles damp the incoming wave from station two onward. Recovery is 1 / (1 + (RMS error / 0.5)²) over six samples, so gate adjustments alone cannot hide an uneven catch. This is a strategy model, not a physical sluice simulator. Baffles have no effect at the first station because no upstream turbulence exists.</p><button type="button" data-gold-action="restart">Restart this river</button></details>
+		</section>
+		<section id="pg-shell" aria-label="Curve laboratory" hidden>
 		<header class="pg-heading">
 			<a href="prototype/1/1-b/index.html">Original 1-b ↗</a>
 		</header>
-		<p class="pg-lead">Move the sliders until the colored curve meets the dark target. Every adjustment affects only its point and the future.</p>
+		<h1>Curve laboratory</h1>
+		<p class="pg-lead">Independent sandbox · Move the sliders until the colored curve meets the dark target. Every adjustment affects only its point and the future.</p>
 		<fieldset class="pg-controls" data-ui="controls">
 			<legend class="sr-only">Level and solver controls</legend>
 			<div class="pg-toolbar pg-config">
@@ -21,7 +70,7 @@ edit for: static structure and engine dependency loading -->
 				<label>Seed <input data-ui="seed" aria-label="Seed" type="number" min="0" max="4294967295" step="1"></label>
 				<label>Stage <select data-ui="stage" aria-label="Stage"><option value="1">1st only</option><option value="2">1st + 2nd</option><option value="3" selected>1st + 2nd + 3rd</option></select></label>
 				<label>Task <select data-ui="task" aria-label="Task"><option value="curve">Curve</option><option value="line">Straight line</option></select></label>
-				<label>Adjustments <select data-ui="points" aria-label="Adjustment points"><option>8</option><option selected>12</option><option>16</option><option>24</option></select></label>
+				<label>Adjustments <input data-ui="points" aria-label="Adjustment points" type="range" min="0" max="3" step="1" value="1"><output data-ui="points-value">12</output></label>
 				<label class="pg-check"><input type="checkbox" data-ui="subpoints"> 3rd at 30%</label>
 			</div>
 			<div class="pg-toolbar pg-actions">
@@ -74,6 +123,7 @@ edit for: static structure and engine dependency loading -->
 			<p>Adjustments affect only their point and the future. All samples must be within tolerance, not just the points with sliders. “3rd at 30%” retains a seeded selection of 3rd controls and builds a reachable target from that selection. Changing level options starts a fresh puzzle.</p>
 			<p>Auto-fit searches from zero without reading the stored solution. Human-like emulates a typical player left to right (adjusting 1st → 2nd → 3rd one slider at a time, moving on once within tolerance, retrying once, and stepping back at most one point on large errors); the other buttons optimize across the whole curve. These are heuristic searches, not proofs that a failed fit is impossible.</p>
 		</details>
+		</section>
 	</main>
 	<script src="prototype/1/1-b/src/game/model.js"></script>
 	<script src="prototype/1/1-a/src/game/model.js"></script>
@@ -103,6 +153,9 @@ edit for: static structure and engine dependency loading -->
 	<script src="playground/gui-grid.js"></script>
 	<script src="playground/gui-toolbar.js"></script>
 	<script src="playground/session.js"></script>
+	<script src="playground/gold-river.js"></script>
+	<script src="playground/gold-model.js"></script>
+	<script src="playground/gold-view.js"></script>
 	<script src="playground/main.js"></script>
 </body>
 </html>

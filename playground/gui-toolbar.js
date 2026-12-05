@@ -4,7 +4,8 @@
 function playgroundToolbar(root, actions) {
 	const get = name => root.querySelector(`[data-ui="${name}"]`);
 	const refs = {};
-	for (const name of ['engine', 'seed', 'stage', 'task', 'points', 'subpoints', 'description', 'evidence', 'evidence-detail', 'max', 'rms', 'matched', 'win', 'message', 'reveal', 'apply', 'controls']) refs[name] = get(name);
+	for (const name of ['engine', 'seed', 'stage', 'task', 'points', 'points-value', 'subpoints', 'description', 'evidence', 'evidence-detail', 'max', 'rms', 'matched', 'win', 'message', 'reveal', 'apply', 'controls']) refs[name] = get(name);
+	let pointCounts = [];
 	const visibility = { base: true, delta: true, types: [true, true, true] };
 	const influenceInputs = root.querySelectorAll('[data-influence]');
 	root.addEventListener('click', event => {
@@ -14,7 +15,8 @@ function playgroundToolbar(root, actions) {
 		if (action === 'fit') actions.fit(Number(button.dataset.mask), button.dataset.strategy || 'auto');
 		else actions[action]();
 	});
-	for (const name of ['engine', 'seed', 'stage', 'task', 'points', 'subpoints']) refs[name].addEventListener('change', () => actions.configure(read()));
+	refs.points.addEventListener('input', () => actions.configure(read()));
+	for (const name of ['engine', 'seed', 'stage', 'task', 'subpoints']) refs[name].addEventListener('change', () => actions.configure(read()));
 	for (const input of root.querySelectorAll('[data-visibility]')) input.addEventListener('change', () => {
 		visibility[input.dataset.visibility] = input.checked;
 		actions.visibility(visibility);
@@ -34,17 +36,15 @@ function playgroundToolbar(root, actions) {
 	function read() {
 		const value = Number(refs.seed.value);
 		const seed = Number.isFinite(value) ? Math.max(0, Math.min(4294967295, Math.floor(value))) : 0;
-		return { engine: refs.engine.value, seed, stage: Number(refs.stage.value), task: refs.task.value, points: Number(refs.points.value), subpoints: refs.subpoints.checked };
+		return { engine: refs.engine.value, seed, stage: Number(refs.stage.value), task: refs.task.value, points: pointCounts[Number(refs.points.value)], subpoints: refs.subpoints.checked };
 	}
 	function configure(config, engine, s) {
 		for (const name of ['engine', 'seed', 'stage', 'task']) refs[name].value = String(config[name]);
-		refs.points.replaceChildren();
-		for (const count of engine.capabilities.pointCounts) {
-			const option = document.createElement('option');
-			option.value = String(count); option.textContent = String(count);
-			refs.points.append(option);
-		}
-		refs.points.value = String(config.points);
+		pointCounts = engine.capabilities.pointCounts;
+		refs.points.max = String(pointCounts.length - 1);
+		refs.points.value = String(pointCounts.indexOf(config.points));
+		refs.points.setAttribute('aria-valuetext', `${config.points} adjustment points`);
+		refs['points-value'].textContent = String(config.points);
 		refs.subpoints.checked = config.subpoints;
 		refs.stage.disabled = !engine.capabilities.stages;
 		refs.task.disabled = engine.capabilities.tasks.length < 2;

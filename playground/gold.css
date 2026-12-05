@@ -1,0 +1,81 @@
+/* owns: compact gold controls, assay layout and responsive sluice visualization
+edit for: game density, palette, typography and mobile feedback */
+main { padding: 14px 22px 22px; }
+.gold-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; gap: 12px; border-bottom: 1px solid var(--border); }
+.gold-header strong { font-size: 14px; font-weight: 600; }
+.gold-header strong span { color: #7b8470; font-weight: 400; }
+.gold-header nav { display: flex; gap: 4px; }
+.gold-header nav button { background: transparent; border-color: transparent; padding: 4px 12px; }
+.gold-header nav button[aria-pressed="true"] { background: #fffdf6; border-color: #d6dacb; }
+.gold-runbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; padding: 10px 0 4px; color: #6b7366; font-size: 11px; }
+.gold-runbar > span:first-child { font: 10px/1.8 ui-monospace, monospace; }
+.gold-runbar b { color: #2e4938; font: 600 15px ui-monospace, monospace; margin-left: 5px; }
+.gold-runbar small { margin-left: 4px; color: #808776; }
+.gold-runbar [data-gold="seed"] { margin-left: auto; font: 10px ui-monospace, monospace; }
+.gold-route { display: flex; justify-content: space-between; padding: 0; margin: 10px 0 14px; list-style: none; background: linear-gradient(#cdd5c7, #cdd5c7) center/100% 1px no-repeat; }
+.gold-route li { width: 24px; height: 24px; border: 1px solid #ccd3c4; border-radius: 50%; display: grid; place-items: center; background: #f6f6f1; color: #929986; font: 10px ui-monospace, monospace; }
+.gold-route li.current { background: #2e4938; border-color: #2e4938; color: #fff; outline: 3px solid #e1e7d9; }
+.gold-route li.washed { background: #e5d7ab; color: #66531d; border-color: #c8b575; }
+.gold-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(320px, 1fr); gap: 14px; align-items: start; }
+.gold-field, .gold-tools { border: 1px solid #d5d9cb; border-radius: 5px; background: #fffdf6; overflow: hidden; }
+.gold-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; border-bottom: 1px solid #e0e3d6; }
+.gold-card-heading > span { font: 9px ui-monospace, monospace; color: #8a907f; }
+.gold-card-heading h2 { margin: 0; font-size: 14px; font-weight: 600; color: #344737; }
+.gold-scene { background: #e4e7db; }
+.gold-scene svg { display: block; width: 100%; height: 170px; }
+.gold-scene-caption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; padding: 6px 12px; color: #556d5b; font: 9px/1.5 ui-monospace, monospace; background: #d7dece; }
+.gold-assays { display: grid; grid-template-columns: 1fr 1fr; }
+.gold-assays > div { padding: 12px; min-width: 0; }
+.gold-assays > div + div { border-left: 1px solid #e0e3d6; background: #f6f7ef; }
+.gold-assays .eyebrow { font-size: 9px; letter-spacing: .5px; margin: 0; }
+.gold-assays strong { display: block; color: #344e39; font: 500 25px/1.5 ui-monospace, monospace; }
+.gold-assays small { display: block; font-size: 10px; color: #838a77; }
+.gold-assays meter { display: block; width: 100%; height: 10px; margin-top: 6px; accent-color: #617b4c; }
+.gold-assays p:last-child { margin: 6px 0 0; color: #6b7463; font-size: 11px; }
+.gold-advice { padding: 8px 12px; margin: 0; border-top: 1px solid #e0e3d6; color: #697450; background: #eef0df; font-size: 11px; }
+.gold-tools { padding: 0 12px 8px; }
+.gold-pocket-assay { display: none; }
+.gold-tool { display: block; padding: 10px 0 8px; border-bottom: 1px solid #e0e3d6; }
+.gold-tool > span:first-child { display: flex; align-items: baseline; gap: 7px; font-size: 13px; font-weight: 500; }
+.gold-tool b { color: #a4aa96; font: 10px ui-monospace, monospace; }
+.gold-tool output { margin-left: auto; color: #8d742f; font: 12px ui-monospace, monospace; background: #f1ebd8; padding: 1px 6px; border-radius: 3px; }
+.gold-tool > small { display: block; margin: 3px 0 4px; color: #78816f; font-size: 11px; line-height: 1.4; }
+.gold-tool input { display: block; width: 100%; margin: 0; accent-color: #4e6747; cursor: ew-resize; min-height: 24px; }
+.gold-scale { display: flex; justify-content: space-between; gap: 8px; font: 9px ui-monospace, monospace; color: #8a907e; }
+button.gold-wash { width: 100%; padding: 7px; background: #a3863c; border-color: #a3863c; color: #fffdf6; font-size: 12px; margin-top: 10px; }
+button.gold-wash:hover { background: #8c7130; }
+.gold-wash-note { display: inline; font-size: 10px; color: #78816f; margin: 0; }
+button.gold-text-button { float: right; padding: 4px 0 0 8px; min-height: 26px; font-size: 10px; background: none; border-color: transparent; color: #67755d; }
+.gold-navigation { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; }
+.gold-navigation p { color: #818875; font-size: 11px; text-align: center; margin: 0; }
+.gold-navigation button { padding: 6px 10px; }
+.gold-help { padding-top: 10px; margin-top: 12px; border-top: 1px solid #d5d9cb; color: #7b8470; font-size: 12px; }
+.gold-help summary { cursor: pointer; color: #53634c; }
+.gold-help p { max-width: 100ch; }
+.gold-summary { padding: 14px; background: #e7ecdd; border: 1px solid #cbd3bd; border-radius: 5px; }
+.gold-summary h2 { font-size: 20px; margin: 6px 0; }
+#pg-shell { padding-top: 16px; }
+.pg-config input[type="range"] { width: 110px; accent-color: #3b6650; }
+.pg-config output { font: 12px ui-monospace, monospace; min-width: 2ch; }
+@media (max-width: 700px) {
+	main { padding: 10px; }
+	.gold-header strong { font-size: 12px; }
+	.gold-header strong span { display: none; }
+	.gold-header nav button { padding: 4px 10px; font-size: 11px; }
+	.gold-runbar { gap: 6px 12px; }
+	.gold-runbar > span:first-child { width: 100%; }
+	.gold-runbar [data-gold="seed"] { display: none; }
+	.gold-runbar > button { margin-left: auto; font-size: 10px; }
+	.gold-layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+	.gold-scene svg { height: 105px; }
+	.gold-assays > div { padding: 8px 10px; }
+	.gold-assays strong { font-size: 20px; }
+	.gold-assays p:last-child { font-size: 10px; }
+	.gold-tools { overflow: visible; }
+	.gold-pocket-assay { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #d5d9cb; background: #fffdf6; color: #78816f; font-size: 10px; }
+	.gold-pocket-assay b { font: 600 13px ui-monospace, monospace; color: #344e39; margin-left: 6px; }
+	.gold-card-heading > span { font-size: 8px; }
+	.gold-navigation { flex-wrap: wrap; gap: 6px; }
+	.gold-navigation p { order: 3; width: 100%; }
+	.gold-navigation button { font-size: 11px; }
+}

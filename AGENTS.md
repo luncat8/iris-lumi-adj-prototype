@@ -52,6 +52,9 @@ getObj().data().action()
 
 - keep this map updated when ownership changes:
 	playground/main.js — composition and boot wiring; index.html owns script order.
+	playground/gold-river.js — seeded gold-specific 1-b target generation; native simulation stays shared.
+	playground/gold-model.js — gold-run rules, recovery scoring, local redo and progression.
+	playground/gold-view.js / gold.css — gold gameplay controls, sluice visualization and mode navigation.
 	playground/session.js — active session, user actions, render orchestration.
 	playground/registry.js — runnable engine catalogue.
 	playground/engines/e1b.js — native 1-b adapter, exhaustive/witness evidence, human/auto fit.
