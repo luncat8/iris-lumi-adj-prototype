@@ -2,7 +2,7 @@
 // edit for: drawn series, chart geometry
 
 const CH_ML = 48, CH_MR = 14, CH_MT = 18, CH_MB = 24, CH_COLW = 66, CH_H = 330;
-const chartW = () => CH_ML + WIN * CH_COLW + CH_MR;
+const chartW = () => CH_ML + Q3_WIN * CH_COLW + CH_MR;
 
 const C = {
 	target: "#e8edf5",
@@ -12,13 +12,13 @@ const C = {
 };
 
 const errColor = (e) =>
-	e <= TOL ? "#46e08c" : e <= TOL * 2 ? "#ffd24a" : e <= TOL * 4 ? "#ff8a4c" : "#ff5468";
+	e <= Q3_TOL ? "#46e08c" : e <= Q3_TOL * 2 ? "#ffd24a" : e <= Q3_TOL * 4 ? "#ff8a4c" : "#ff5468";
 
 const fmt = (v, d = 2) => (v >= 0 ? "+" : "") + v.toFixed(d);
 
 function renderChart(root, a) {
 	const CW = chartW();
-	const xs = Array.from({ length: WIN }, (_, i) => a.x0 + i);
+	const xs = Array.from({ length: Q3_WIN }, (_, i) => a.x0 + i);
 
 	// масштаб по Y для видимого окна
 	let lo = Infinity, hi = -Infinity;
@@ -40,8 +40,8 @@ function renderChart(root, a) {
 	s += `<defs><clipPath id="plot"><rect x="${CH_ML}" y="${CH_MT}" width="${CW - CH_ML - CH_MR}" height="${CH_H - CH_MT - CH_MB}"/></clipPath></defs>`;
 
 	// зона «решается одной 1st»
-	if (a.x0 < UNLOCK2) {
-		const zx = X(Math.min(UNLOCK2 - 1, a.x0 + WIN - 1)) + CH_COLW / 2;
+	if (a.x0 < Q3_UNLOCK2) {
+		const zx = X(Math.min(Q3_UNLOCK2 - 1, a.x0 + Q3_WIN - 1)) + CH_COLW / 2;
 		s += `<rect x="${CH_ML}" y="${CH_MT}" width="${zx - CH_ML}" height="${CH_H - CH_MT - CH_MB}" fill="#45c6f5" opacity="0.05"/>`;
 		s += `<text x="${CH_ML + 6}" y="${CH_MT + 14}" class="svg-note" fill="#45c6f5">зона 1st — решается без 2nd/3rd</text>`;
 	}
@@ -54,11 +54,11 @@ function renderChart(root, a) {
 	}
 
 	// границы разблокировки
-	for (const u of [UNLOCK2, UNLOCK3]) {
-		if (u > a.x0 && u <= a.x0 + WIN - 1) {
+	for (const u of [Q3_UNLOCK2, Q3_UNLOCK3]) {
+		if (u > a.x0 && u <= a.x0 + Q3_WIN - 1) {
 			const ux = X(u) - CH_COLW / 2;
 			s += `<line x1="${ux}" x2="${ux}" y1="${CH_MT}" y2="${CH_H - CH_MB}" class="unlock"/>`;
-			s += `<text x="${ux + 4}" y="${CH_MT + 12}" class="svg-note" fill="${u === UNLOCK2 ? C.inf2 : C.inf3}">+${u === UNLOCK2 ? "2nd" : "3rd"}</text>`;
+			s += `<text x="${ux + 4}" y="${CH_MT + 12}" class="svg-note" fill="${u === Q3_UNLOCK2 ? C.inf2 : C.inf3}">+${u === Q3_UNLOCK2 ? "2nd" : "3rd"}</text>`;
 		}
 	}
 
@@ -96,7 +96,7 @@ function initChart(root, o) {
 		if (!r.width) return;
 		const px = ((e.clientX - r.left) / r.width) * chartW();
 		const x = Math.round((px - CH_ML - CH_COLW / 2) / CH_COLW) + o.x0();
-		if (x >= o.x0() && x < o.x0() + WIN) o.onPick(x);
+		if (x >= o.x0() && x < o.x0() + Q3_WIN) o.onPick(x);
 	});
 }
 

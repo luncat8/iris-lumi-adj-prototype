@@ -54,8 +54,8 @@ function buildSliders(root, o) {
 		};
 
 		const r1 = mkRange(1, -3, 3, 1, o.a1[x], (v) => (v > 0 ? "+" + v : String(v)));
-		const r2 = x >= UNLOCK2 ? mkRange(2, -3, 3, 0.1, o.a2[x], (v) => fmt(v, 1)) : mkLock(2, UNLOCK2);
-		const r3 = x >= UNLOCK3 ? mkRange(3, 0, 0.8, 0.05, o.a3[x], (v) => v.toFixed(2)) : mkLock(3, UNLOCK3);
+		const r2 = x >= Q3_UNLOCK2 ? mkRange(2, -3, 3, 0.1, o.a2[x], (v) => fmt(v, 1)) : mkLock(2, Q3_UNLOCK2);
+		const r3 = x >= Q3_UNLOCK3 ? mkRange(3, 0, 0.8, 0.05, o.a3[x], (v) => v.toFixed(2)) : mkLock(3, Q3_UNLOCK3);
 
 		col.append(head, r1.row, r2.row, r3.row);
 		root.append(col);

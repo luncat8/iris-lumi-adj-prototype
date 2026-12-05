@@ -327,6 +327,97 @@ async function run() {
 			assert.deepEqual(cooperative.controls.map(c => c.value), synchronous.controls.map(c => c.value));
 		}
 	}
+	{
+		const qwen = api.engines['qwen'];
+		const N = api.oneQwenN;
+		const qSample = api.oneQwenGenerate(api.oneQwenMulberry((20261203 ^ 0x1af3e5d7) >>> 0));
+		assert.equal(JSON.stringify(qwen.capabilities), JSON.stringify({ stages: false, tasks: ['curve'], pointCounts: [40], subpoints: true, human: true }));
+		assert.equal(api.oneQwenEvidence(qSample.tests).kind, 'witness');
+		assert.match(api.oneQwenEvidence(qSample.tests).detail, /not a proof of impossibility/);
+		const eligibleCount = N - api.oneQwenUnlock3;
+		for (const subpoints of [false, true]) for (const seed of [0, 19, 20261203, 4294967295]) {
+			const config = { points: 40, stage: 3, task: 'curve', subpoints };
+			const s = create(seed, config, qwen);
+			assert.equal(snapshot(s), snapshot(qwen.create(seed, config)));
+			validate(s);
+			const expected = subpoints ? Math.max(1, Math.round(eligibleCount * 0.3)) : eligibleCount;
+			assert.equal(s.controls.filter(control => control.type === 2 && control.enabled).length, expected);
+			const generated = api.oneQwenGenerate(api.oneQwenMulberry((seed ^ 0x1af3e5d7) >>> 0));
+			const masked = { a1: Array.from(generated.a1), a2: Array.from(generated.a2), a3: Array.from(generated.a3) };
+			for (let k = 0; k < N; k++) if (!s.controls[k * 3 + 2].enabled) masked.a3[k] = 0;
+			close(s.target, api.oneQwenCompute(masked.a1, masked.a2, masked.a3, generated.base), 1e-12);
+			witness(s, 1e-10, qwen);
+			assert.equal(s.evidence.kind, 'witness');
+			assert.match(s.evidence.detail, /maxErr 0 by construction/);
+		}
+		const sparse = create(71, { points: 40, stage: 3, task: 'curve', subpoints: true }, qwen);
+		const targetBefore = values(sparse.target);
+		for (const mask of [1, 2, 4, 3, 5, 6, 7]) {
+			for (const control of sparse.controls) control.value = control.solution;
+			const start = performance.now();
+			await qwen.fit(sparse, mask, 'auto');
+			maximumFitMs = Math.max(maximumFitMs, performance.now() - start);
+			fits++;
+			qwen.evaluate(sparse); validate(sparse, mask);
+			assert.deepEqual(values(sparse.target), targetBefore);
+			const fitted = sparse.controls.map(c => c.value);
+			for (const control of sparse.controls) control.value = 0;
+			await qwen.fit(sparse, mask, 'auto');
+			assert.deepEqual(sparse.controls.map(c => c.value), fitted);
+		}
+		await qwen.fit(sparse, 7, 'human'); fits++;
+		qwen.evaluate(sparse); validate(sparse);
+		for (const control of sparse.controls) Object.defineProperty(control, 'solution', { get() { throw new Error('Solver read stored witness'); } });
+		await qwen.fit(sparse, 7, 'auto');
+		{
+			const s = create(3, { points: 40, stage: 3, task: 'curve', subpoints: false }, qwen);
+			const nativeParams = { a1: new Float64Array(N), a2: new Float64Array(N), a3: new Float64Array(N) };
+			for (let i = 0; i < s.controls.length; i++) {
+				const control = s.controls[i];
+				control.value = control.enabled ? Math.max(control.min, Math.min(control.max, (i % 7) - 3)) : 0;
+				nativeParams[['a1', 'a2', 'a3'][control.type]][control.x] = control.enabled ? control.value : 0;
+			}
+			qwen.evaluate(s); validate(s);
+			const res = api.oneQwenCompute(nativeParams.a1, nativeParams.a2, nativeParams.a3, s.native.base);
+			close(s.result, res, 1e-12);
+		}
+		// 1st and 2nd are point-local (own point / next point onward); the 3rd is not, so it is
+		// covered by the functional block below instead of a locality assertion.
+		for (const type of [0, 1]) {
+			const causal = create(3, { points: 40, stage: 3, task: 'curve', subpoints: false }, qwen);
+			causal.controls[1].value = 4;
+			qwen.evaluate(causal);
+			const before = values(causal.result);
+			causal.controls.find(control => control.x === 18 && control.type === type).value = 5;
+			qwen.evaluate(causal);
+			for (let n = 0; n < 18; n++) assert.equal(causal.result[n], before[n]);
+			assert.ok(causal.result.some((value, n) => n >= 18 && Math.abs(value - before[n]) > 1e-6));
+		}
+		{
+			// qwen's 3rd damps every earlier 2nd (env[p < own]) and smooths from its point onward,
+			// so it is intentionally non-local; verify it measurably reshapes a 1st+2nd curve.
+			const build = (a3at18) => {
+				const s = create(3, { points: 40, stage: 3, task: 'curve', subpoints: false }, qwen);
+				for (const c of s.controls) if (c.type === 0 && c.x === 5) c.value = 2;
+				for (const c of s.controls) if (c.type === 1 && c.x === 5) c.value = 2;
+				for (const c of s.controls) if (c.type === 2 && c.x === 18) c.value = a3at18;
+				qwen.evaluate(s);
+				return values(s.result);
+			};
+			const r0 = build(0), r1 = build(0.6);
+			assert.ok(r0.some((v, n) => Math.abs(v - r1[n]) > 1e-6));
+		}
+		{
+			const config = { points: 40, stage: 3, task: 'curve', subpoints: false };
+			const cooperative = create(19, config, qwen);
+			const synchronous = create(19, config, qwen);
+			let yields = 0;
+			await qwen.fit(cooperative, 7, 'auto', async () => { yields++; });
+			await qwen.fit(synchronous, 7, 'auto');
+			assert.ok(yields >= 40);
+			assert.deepEqual(cooperative.controls.map(c => c.value), synchronous.controls.map(c => c.value));
+		}
+	}
 	const forward = create(20261203, options);
 	create(20261203, options, oneA);
 	create(20261203, { points: 16, stage: 3, task: 'curve', subpoints: false }, api.engines['1-cB']);
