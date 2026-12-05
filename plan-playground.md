@@ -169,5 +169,44 @@ Manual pass list:
   sweeps; if an individual chunk still blocks noticeably, move expensive jobs to an
   engine-owned worker rather than hiding a spinner over an unbounded search.
 
+## 9. Pre-game-examples review: keep per-engine sources, enforce namespace hygiene
+
+Before implementing game examples it is worth one project-wide architecture pass. The
+question raised: today each engine adapter reuses the prototype's *own* source files
+directly (1-a's `model.js`/`generator.js`, 1-e's `sim`/`solver`/`level`, 1-c's `models`),
+and it is unclear whether that "selectors point at prototype files" approach is best, or
+whether the puzzle math should be unified into a single architecture. Decision:
+
+- **Do not unify the puzzle math into one architecture.** The playground's purpose is to
+  *compare different engines with different math* (1-a stabilizer, 1-e damping+trim, 1-c
+  A/B/C, qwen beats). A single core would either force every engine through one model
+  (defeating the comparison) or add an indirection layer over N distinct models that
+  removes none of the per-engine work. The "reuse real prototype sources, never copy the
+  simulation" pattern is intentional and correct for a comparison lab — engine.3a's 1-c
+  adapter and engine.3b's audit both rely on it.
+- **The real, high-value action is namespace hygiene, not a rewrite.** The page-killing
+  collision in engine.3b (`N`/`TOL`/`generatePuzzle` from qwen's `game.js` vs 1-a's
+  globals) is a symptom of unprefixed engine globals sharing one classic-script context.
+  Adopt a per-engine prefix convention and apply it to engines that still use bare
+  globals — at minimum 1-a's `N`/`TOL`/`R1`/`R2`/`R3` and qwen's `N`/`TOL`/`generatePuzzle`
+  (see `archive/2026-12-04-engine.3b-name-audit.md` for the `Q3_` map). This removes the
+  exact failure mode, keeps "share real sources," and makes every future engine a trivial
+  audit instead of a collision hunt.
+- **Game examples are independent of this decision.** The example skins (1-e `plan 0.1`
+  skin contract; `plan 1.1` gold/photo, `plan 1.3` lab/DNA, `plan 1.4` petri, `plan 1.5`
+  lumi breeding) are data tables + renderers over 1-e's *own* engine and skin layer. They
+  need no change to the multi-engine playground and are not helped by unifying the other
+  engines. Proceed with them in parallel; treat the hygiene pass as a prerequisite for
+  *adding more engines* (engine.3b onward), not for the 1-e skins.
+- **Optional later dedup: one owned adapter toolkit, not a junk drawer.** `e1a`/`e1b`/`e1e`/
+  `e1c` each re-implement flat-control building, bitset-mask iteration, witness replay and
+  evidence formatting. If extracted, give it a named owner file (e.g. `engines/core.js`)
+  with a header — never a `utils.js`/`common.js` misc drawer (AGENTS architecture rule).
+  This is a convenience for adding engines 3b+ and beyond; it is not a precondition for
+  game examples.
+
+Outcome of the review: keep the architecture, fix the namespace, decouple the game-example
+track. Record any fallout (renamed globals, owner changes) in `archive/playground-worklog.md`.
+
 Process evidence and partial delivery status belong in `archive/playground-worklog.md`,
 not this standalone design or in-game help.
