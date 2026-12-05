@@ -90,7 +90,8 @@ For example, 1st adds a constant term that starts acting from the next point, or
 
 add helper auto-solve
 - button at automatic adjust [all 1st] [all 2nd] [all 3rd] so i can press and see that game cant be solved in only one type
-- human-like solver to test gameplay: it try solve current point with 1st, then adjust result with 2nd, then with 3rd, then if no luck - try once more, then try previous stem but only if unsolved difference is bit, if difference is small on each step - solver do not try to set is to zero, but proceed with next step. this will emulate typical players gameplay.
+- human-like solver to test gameplay: it try solve current point with 1st, then adjust result with 2nd, then with 3rd, then if no luck - try once more, then try previous stem but only if unsolved difference is bit, if difference is small on each step - solver do not try to set is to zero, but proceed with next step. this will emulate typical players gameplay. The task of human-like solver not to solve game at any cost but to emulate typical player. If game solved by human-like always every point 100% perfectly this is evidence of: solver too-strong or game too easy and these are subject to balance. 
+previous solvers, may contain good ideas. we removed it from human-like function because it should emulate human: 6e6a77163fafc525147a326667447d573a838ab4 
 
 
 ## Open questions
