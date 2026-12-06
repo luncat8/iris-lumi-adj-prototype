@@ -1,11 +1,11 @@
 // owns: toolbar events, configuration inputs, evidence and summary display
-// edit for: available actions/options, labels, statistics presentation
+// edit for: available actions/options, examples row, labels, statistics presentation
 
 function playgroundToolbar(root, actions) {
 	const get = name => root.querySelector(`[data-ui="${name}"]`);
 	const refs = {};
-	for (const name of ['engine', 'seed', 'stage', 'task', 'points', 'points-value', 'subpoints', 'description', 'evidence', 'evidence-detail', 'max', 'rms', 'matched', 'win', 'message', 'reveal', 'apply', 'controls']) refs[name] = get(name);
-	let pointCounts = [];
+	for (const name of ['engine', 'seed', 'stage', 'task', 'points', 'points-value', 'subpoints', 'description', 'evidence', 'evidence-detail', 'max', 'rms', 'matched', 'win', 'message', 'reveal', 'apply', 'controls', 'preset', 'preset-preview', 'load', 'resume']) refs[name] = get(name);
+	let pointCounts = [], presetList = [];
 	const visibility = { base: true, delta: true, types: [true, true, true] };
 	const influenceInputs = root.querySelectorAll('[data-influence]');
 	root.addEventListener('click', event => {
@@ -13,8 +13,10 @@ function playgroundToolbar(root, actions) {
 		if (!button) return;
 		const action = button.dataset.action;
 		if (action === 'fit') actions.fit(Number(button.dataset.mask), button.dataset.strategy || 'auto');
+		else if (action === 'load' || action === 'play') actions[action](refs.preset.value);
 		else actions[action]();
 	});
+	refs.preset.addEventListener('change', preview);
 	refs.points.addEventListener('input', () => actions.configure(read()));
 	for (const name of ['engine', 'seed', 'stage', 'task', 'subpoints']) refs[name].addEventListener('change', () => actions.configure(read()));
 	for (const input of root.querySelectorAll('[data-visibility]')) input.addEventListener('change', () => {
@@ -33,6 +35,28 @@ function playgroundToolbar(root, actions) {
 			refs.engine.append(option);
 		}
 	}
+	function presets(list) {
+		presetList = list;
+		const custom = document.createElement('option');
+		custom.value = 'custom'; custom.textContent = 'Custom — current settings';
+		refs.preset.replaceChildren(custom);
+		for (const preset of list) {
+			const option = document.createElement('option');
+			option.value = preset.id; option.textContent = preset.title;
+			refs.preset.append(option);
+		}
+	}
+	// browsing only previews; loading stays an explicit button so a session is never lost by accident
+	function preview() {
+		const preset = presetList.find(item => item.id === refs.preset.value);
+		refs.load.disabled = !preset;
+		refs['preset-preview'].textContent = !preset ? 'Play starts a fresh attempt on the current settings, from zero.'
+			: `${preset.summary} Seed ${preset.seed} · ${preset.points} points · ${preset.task === 'line' ? 'straight line' : 'curve'} · stage ${preset.stage}${preset.subpoints ? ' · 3rd at 30%' : ''}.`;
+	}
+	function mode(playing, attempt) {
+		refs.controls.hidden = playing;
+		refs.resume.hidden = !attempt;
+	}
 	function read() {
 		const value = Number(refs.seed.value);
 		const seed = Number.isFinite(value) ? Math.max(0, Math.min(4294967295, Math.floor(value))) : 0;
@@ -46,6 +70,9 @@ function playgroundToolbar(root, actions) {
 		refs.points.setAttribute('aria-valuetext', `${config.points} adjustment points`);
 		refs['points-value'].textContent = String(config.points);
 		refs.subpoints.checked = config.subpoints;
+		const preset = playgroundPresetMatch(presetList, config);
+		refs.preset.value = preset ? preset.id : 'custom';
+		preview();
 		refs.stage.disabled = !engine.capabilities.stages;
 		refs.task.disabled = engine.capabilities.tasks.length < 2;
 		refs.points.disabled = engine.capabilities.pointCounts.length < 2;
@@ -83,7 +110,7 @@ function playgroundToolbar(root, actions) {
 		root.setAttribute('aria-busy', String(value));
 		root.querySelector('.pg-scroll').inert = value;
 	}
-	return { engines, read, configure, update, message, busy, visibility };
+	return { engines, presets, mode, read, configure, update, message, busy, visibility };
 }
 
 if (typeof module !== 'undefined') module.exports = { playgroundToolbar };
