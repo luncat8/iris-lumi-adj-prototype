@@ -115,3 +115,6 @@ not in each point available each of adjustments. typically :
 2nd 70% after 2nd point
 3rd 60% after 4th point
 minigame 30%
+
+use points line as buttons (act like chapters in book): click next point proceed to it. it these test all points available to user so not need to restrict - just mark with colors what solution level and border highlight current as double bordr i think will be good.
+and think where put numeric % of solved.
