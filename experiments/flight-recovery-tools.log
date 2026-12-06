@@ -1,0 +1,10 @@
+key=d1 tools=P n=4 recovered_mean=44.8 mid60=0% good85=0%
+key=d1 tools=PD n=6 recovered_mean=68.7 mid60=100% good85=0%
+key=d1 tools=PT n=12 recovered_mean=69.5 mid60=83% good85=8%
+key=d1 tools=PTD n=90 recovered_mean=80.0 mid60=100% good85=31%
+key=d1 tools=TD n=6 recovered_mean=80.3 mid60=100% good85=33%
+key=d2 tools=P n=4 recovered_mean=18.2 mid60=0% good85=0%
+key=d2 tools=PD n=6 recovered_mean=33.2 mid60=0% good85=0%
+key=d2 tools=PT n=12 recovered_mean=51.0 mid60=42% good85=0%
+key=d2 tools=PTD n=90 recovered_mean=61.2 mid60=43% good85=16%
+key=d2 tools=TD n=6 recovered_mean=61.0 mid60=50% good85=33%
