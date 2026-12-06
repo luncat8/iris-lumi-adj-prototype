@@ -10,6 +10,7 @@ const playground1b = {
 };
 
 function playground1bCreate(seed, options) {
+	if (options.designer) return playgroundDesignerSession({ ...options.designer, seed });
 	const native = makeLevel(seed, options.points, options.stage, options.task);
 	const eligible = new Uint8Array(native.K).fill(options.stage >= 3 ? 1 : 0);
 	const filters = options.subpoints ? playgroundSubpoints(seed, eligible) : eligible;
@@ -74,6 +75,7 @@ function playground1bEvaluate(s) {
 }
 
 async function playground1bFit(s, mask, strategy, yieldControl) {
+	if (s.designer) return playgroundDesignerFit(s, mask, strategy, yieldControl);
 	const use = { a: !!(mask & 1), b: !!(mask & 2), c: !!(mask & 4) };
 	const p = zeroParams(s.native.K);
 	const keys = ['a', 'b', 'c'];

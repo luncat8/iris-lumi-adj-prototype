@@ -16,7 +16,11 @@ const playgroundPlayPanel = playgroundPlayView(playgroundRoot.querySelector('[da
 	reset: playgroundApp.resetChapter, seal: playgroundApp.seal, leave: playgroundApp.leave, restart: () => playgroundApp.startPlay('custom'),
 });
 
-playgroundApp.boot({ toolbar: playgroundToolbarView, chart: playgroundChartView, grid: playgroundGridView, play: playgroundPlayPanel }, playgroundEngines(), playgroundPresets());
+const playgroundAuthorView = playgroundDesignerView(playgroundRoot.querySelector('.pg-designer'), {
+	snapshot: playgroundApp.designerSnapshot, install: playgroundApp.designerInstall, busy: playgroundApp.designerBusy,
+});
+
+playgroundApp.boot({ toolbar: playgroundToolbarView, chart: playgroundChartView, grid: playgroundGridView, play: playgroundPlayPanel, designer: playgroundAuthorView }, playgroundEngines(), playgroundPresets());
 
 const goldExpedition = goldRunModel(goldRiverEngine());
 const goldExpeditionView = goldRunView($('gold-game'), goldExpedition, document.querySelectorAll('[data-mode]'), playgroundRoot, playgroundApp.render);

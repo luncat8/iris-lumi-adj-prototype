@@ -33,6 +33,7 @@ function playgroundPresetCheck(preset, engines) {
 }
 
 function playgroundPresetMatch(presets, config) {
+	if (config.designer) return null;
 	return presets.find(preset => playgroundPresetKeys.every(key => preset[key] === config[key])) || null;
 }
 

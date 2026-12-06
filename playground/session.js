@@ -13,6 +13,7 @@ function playgroundSession() {
 		ui.grid.layout(ui.chart.geometry);
 		ui.grid.update(session, reveal && !playing, activeX, chapters);
 		ui.toolbar.mode(playing, play.active && !playing);
+		if (ui.designer) ui.designer.status(engine.id, playing || busy);
 		const preset = playgroundPresetMatch(presets, config);
 		ui.play.update(chapters, preset ? preset.title : `Custom · ${engine.title} · seed ${config.seed}`);
 		return ui.toolbar.update(session, reveal);
@@ -131,9 +132,8 @@ function playgroundSession() {
 	}
 	function fit(mask, strategy) {
 		if (busy || playing) return;
-		busy = true;
 		touch();
-		ui.toolbar.busy(true);
+		designerBusy(true);
 		ui.toolbar.message(strategy === 'human' ? 'Searching left to right…' : 'Searching stepped controls…');
 		setTimeout(async () => {
 			try {
@@ -145,20 +145,33 @@ function playgroundSession() {
 			} catch (error) {
 				ui.toolbar.message(`Search failed: ${error.message}`, true);
 			} finally {
-				busy = false;
-				ui.toolbar.busy(false);
+				designerBusy(false);
 			}
 		}, 20);
 	}
 	function yieldControl() {
 		return new Promise(resolve => setTimeout(resolve, 0));
 	}
+	function designerBusy(value) {
+		busy = value; ui.toolbar.busy(value);
+		if (ui.designer) ui.designer.status(engine.id, playing || busy);
+	}
+	function designerSnapshot() {
+		if (busy || playing) throw new Error('Return to the lab and wait for fitting to finish.');
+		return { engine: engine.id, seed: config.seed, task: config.task, points: Array.from(session.points),
+			controls: session.controls.map(c => ({ ...c })), quality: session.designer?.preset.mg.map(m => m.solve) };
+	}
+	function designerInstall(design) {
+		if (busy || playing) return false;
+		return build(catalogue.find(item => item.id === '1-b'), { engine: '1-b', seed: design.seed,
+			points: design.points, stage: 3, task: design.task, subpoints: false, designer: playgroundDesigner().cloneDesign(design) });
+	}
 	function newLevel() {
 		const random = new Uint32Array(1);
 		crypto.getRandomValues(random);
 		configure({ ...config, seed: random[0] });
 	}
-	return { boot, configure, load, startPlay, resume, leave, change, activate, chapter, seal, resetChapter, reset, toggleSolution, apply, fit, newLevel, render };
+	return { boot, configure, load, startPlay, resume, leave, change, activate, chapter, seal, resetChapter, reset, toggleSolution, apply, fit, newLevel, render, designerSnapshot, designerInstall, designerBusy };
 }
 
 if (typeof module !== 'undefined') module.exports = { playgroundSession };

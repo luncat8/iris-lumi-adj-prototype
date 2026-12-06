@@ -138,6 +138,29 @@ edit for: static structure and engine dependency loading -->
 			<div class="pg-readout"><output class="num" data-readout></output><span data-clipped></span></div>
 		</section>
 		<div class="pg-underplot"><p>↑↓ one step · PgUp/PgDn three · Home/End limits · 0 or double-click resets<br><span>Numbers under x are local Δ. Slider numbers are control values. Black ticks show the revealed solution.</span></p><span class="pg-loss-scale">|Δ| <i></i> within tolerance → 3+</span></div>
+		<details class="pg-designer" aria-label="Game designer">
+			<summary>Game designer · prescribe the optimum</summary>
+			<p data-designer="status"></p>
+			<p>Set the lab sliders, then capture their values as the prescribed optimum. Length comes from Adjustments above. The 1st sequence and minigame locations start locked; unlock a whole group or individual scene below. Locks constrain generation, not manual editing. Numeric optima are edited with the lab sliders and recaptured.</p>
+			<fieldset data-designer="fields">
+				<legend>Authoring · engine 1-b</legend>
+				<div class="pg-toolbar">
+					<button type="button" data-designer="capture">Use lab sliders as optimum</button>
+					<label>Difficulty proxy <input type="number" min="0" max="1" step="0.05" value="0.55" data-designer="difficulty"></label>
+					<label>± tolerance <input type="number" min="0" max="1" step="0.05" value="0.15" data-designer="band"></label>
+					<label><input type="checkbox" checked data-designer="balance"> Prefer all three tools necessary</label>
+				</div>
+				<p>Expected completion (0–1) controls the human-like minigame model only. Full completion always retains the prescribed target and legal solution. A minigame at scene 1 cannot filter an earlier wave.</p>
+				<div class="pg-designer-groups" data-designer="groups"></div>
+				<div class="pg-designer-scroll"><table><caption>Captured optimum and generator locks · scenes numbered from 1</caption><thead><tr><th>Scene</th><th>1st optimum</th><th>2nd optimum</th><th>3rd optimum</th><th>2nd available</th><th>Minigame available</th><th>Expected completion</th></tr></thead><tbody data-designer="rows"></tbody></table></div>
+				<div class="pg-toolbar">
+					<button type="button" data-designer="analyze" disabled>Analyze draft</button>
+					<button type="button" data-designer="tune" disabled>Generate using unlocked fields</button>
+					<button type="button" data-designer="apply" disabled>Apply reviewed optimum to lab</button>
+				</div>
+			</fieldset>
+			<pre data-designer="report" role="status" aria-live="polite">Capture the lab sliders to begin. Generation proposes changes; nothing is applied automatically.</pre>
+		</details>
 		<section class="pg-evidence" aria-label="Level evidence">
 			<span class="pg-evidence-tag" data-ui="evidence"></span><p data-ui="evidence-detail"></p>
 		</section>
@@ -167,6 +190,10 @@ edit for: static structure and engine dependency loading -->
 	<script src="prototype/1/2-qwen-3.8-max/src/game/game.js"></script>
 	<script src="playground/colors.js"></script>
 	<script src="playground/subpoints.js"></script>
+	<script src="playground/designer.js"></script>
+	<script src="playground/designer-model.js"></script>
+	<script src="playground/designer-session.js"></script>
+	<script src="playground/designer-view.js"></script>
 	<script src="playground/engines/e1b.js"></script>
 	<script src="playground/engines/e1a.js"></script>
 	<script src="playground/engines/e1e.js"></script>

@@ -31,3 +31,5 @@
 
 ## Gameplay scoring can erase engine difficulty
 A native target rejecting a subset at max error 0.25 does not mean that subset loses in a game rewarding RMS errors up to 1.8. Validate the player-facing recovery function, not only curve reachability. Gold balance tests compare feedback-only local players by allowed tool masks; keep heuristic measurements distinct from impossibility proofs.
+- Designer solvability needs a legal witness: simulating the authored sequence back into its own target is tautological unless every nonzero action passes the same availability/cap checks as gameplay. Failed heuristic fits mean unknown, not impossible. Keep expected minigame completion separate from the optimal target; reducing both together does not model harder gameplay.
+- Authored presets must not match catalogue examples merely by engine/seed/length. Keep the authored configuration in Custom Play/Restart, and exclude it from seed-based preset matching. Browser smoke should verify the stored witness still matches after entering and leaving Play.

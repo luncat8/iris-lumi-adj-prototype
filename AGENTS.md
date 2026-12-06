@@ -60,6 +60,10 @@ getObj().data().action()
 	playground/session.js — active session, explore/play mode, edit gating, user actions, render orchestration.
 	playground/registry.js — runnable engine catalogue.
 	playground/presets.js — curated lab examples, exact capability validation, preset matching.
+	playground/designer.js — preset-driven 1-b math orchestration, legal-witness analysis and recommendations.
+	playground/designer-model.js — slider capture, per-field/group locks and bounded tuning.
+	playground/designer-session.js — authored-preset session mapping and fitting.
+	playground/designer-view.js — lab authoring controls, lock table and proposal review.
 	playground/play-model.js / play-view.js — chapter play over a lab session (focus, seals, live chapter alignment) / play bar and summary.
 	playground/engines/e1b.js — native 1-b adapter, exhaustive/witness evidence, human/auto fit.
 	playground/engines/e1a.js — native 1-a adapter, heuristic subset evidence, human/auto fit.

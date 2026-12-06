@@ -108,3 +108,19 @@ canvas { display: block; }
 	.pg-stats { gap: 8px 14px; }.pg-win { margin-left: 0; }
 	.pg-legend { gap: 6px 12px; }.eyebrow { letter-spacing: .7px; }
 }
+
+.pg-designer { margin: 1rem 0; padding: 1rem; border: 1px solid #ccd5da; border-radius: 10px; background: #f6f9f9; }
+.pg-designer summary { cursor: pointer; font-weight: 650; }
+.pg-designer p { max-width: 90ch; font-size: .88rem; line-height: 1.5; }
+.pg-designer fieldset { border: 0; padding: 0; min-width: 0; }
+.pg-designer input[type="number"] { width: 5.5rem; }
+.pg-designer-groups { display: flex; flex-wrap: wrap; gap: .6rem 1.2rem; margin: .8rem 0; }
+.pg-designer-groups label, .pg-designer-lock { font-size: .8rem; }
+.pg-designer-lock { display: block; white-space: nowrap; margin-top: .3rem; }
+.pg-designer-scroll { overflow: auto; max-height: 26rem; margin-bottom: 1rem; }
+.pg-designer table { width: 100%; border-collapse: collapse; text-align: center; font-size: .85rem; }
+.pg-designer th, .pg-designer td { padding: .6rem; border-bottom: 1px solid #dce3e6; }
+.pg-designer caption { text-align: left; padding: .5rem 0; }
+.pg-designer pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; line-height: 1.6; max-height: 32rem; overflow-y: auto; }
+
+.pg-designer thead th { position: sticky; top: 0; background: #f6f9f9; z-index: 1; }

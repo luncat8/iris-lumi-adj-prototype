@@ -9,6 +9,7 @@ const fs = require('node:fs/promises');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright-core');
 const { testRoot } = require('./load.js');
+const { designerBrowserCheck } = require('./designer-browser.js');
 
 async function launch() {
 	if (process.env.CHROMIUM_PATH) return chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'], headless: true });
@@ -425,8 +426,11 @@ async function run() {
 		assert.equal(await ui('preset').inputValue(), 'a-stabilizer', 'An engine switch that lands on an example is recognised');
 		await ui('seed').fill('5'); await ui('seed').press('Tab');
 		assert.equal(await ui('preset').inputValue(), 'custom', 'Any other configuration is custom');
+		await designerBrowserCheck(page);
+		await page.goto(pathToFileURL(path.join(testRoot, 'index.html')).href);
+		await designerBrowserCheck(page);
 		assert.deepEqual(errors, []); assert.deepEqual(external, []);
-		console.log('gold_browser=1 gold_mobile=1 mode_switch=1 points_range=1 browser_pass=1 file_boot=1 http_boot=1 keyboard=1 pointer=1 masks=7 sparse=1 responsive=1 cooperative_fit=1 lab_play=1 page_errors=0 external_requests=0');
+		console.log('gold_browser=1 gold_mobile=1 mode_switch=1 points_range=1 browser_pass=1 file_boot=1 http_boot=1 keyboard=1 pointer=1 masks=7 sparse=1 responsive=1 cooperative_fit=1 lab_play=1 designer_http=1 designer_file=1 page_errors=0 external_requests=0');
 	} finally {
 		await browser.close();
 		await new Promise(resolve => server.close(resolve));
