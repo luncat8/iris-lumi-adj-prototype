@@ -436,6 +436,73 @@ async function run() {
 		}
 		assert.ok(matchedSamples > totalSamples * 0.5, `${eng.id} human should solve most samples`);
 		assert.ok(exactZeroSamples < totalSamples, `${eng.id} human must satisfice rather than grind every sample to zero`);
+		// correction contract: a session carrying real loss must fit to the same answer as
+		// a clean one, and a two-tool corruption at one point must survive any single move
+		const config = { points: pts, stage: 3, task: 'curve', subpoints: false };
+		const clean = create(1, config, eng);
+		for (const control of clean.controls) control.value = control.solution;
+		await eng.fit(clean, 7, 'auto'); fits++;
+		const lossy = create(1, config, eng);
+		for (const control of lossy.controls) control.value = control.solution;
+		for (const control of lossy.controls) if (control.enabled)
+			control.value = Math.max(control.min, Math.min(control.max, control.value + (control.value >= 0 ? 2 : -2)));
+		eng.evaluate(lossy);
+		let carried = 0;
+		for (let n = 0; n < lossy.N; n++) carried = Math.max(carried, Math.abs(lossy.result[n] - lossy.target[n]));
+		assert.ok(carried > 4 * lossy.tolerance, `${eng.id} corruption must create real loss`);
+		await eng.fit(lossy, 7, 'auto'); fits++;
+		eng.evaluate(lossy); validate(lossy, 7);
+		assert.deepEqual(lossy.controls.map(c => c.value), clean.controls.map(c => c.value), `${eng.id} fit must ignore the loss it starts from`);
+		const probe = create(1, config, eng);
+		for (const control of probe.controls) control.value = control.solution;
+		const windowError = (s, k) => {
+			let max = 0;
+			for (let n = s.points[k]; n < s.N; n++) max = Math.max(max, Math.abs(s.result[n] - s.target[n]));
+			return max;
+		};
+		let spot = -1, pair = null;
+		for (let k = 0; k < probe.points.length && spot < 0; k++) {
+			const keep = [0, 1, 2].map(t => probe.controls[k * 3 + t].value);
+			for (const candidate of [[0, 1], [0, 2], [1, 2]]) {
+				if (candidate.some(t => !probe.controls[k * 3 + t].enabled)) continue;
+				const solo = [0, 0];
+				for (let side = 0; side < 2; side++) {
+					for (let t = 0; t < 3; t++) probe.controls[k * 3 + t].value = keep[t];
+					const control = probe.controls[k * 3 + candidate[side]];
+					control.value = Math.max(control.min, Math.min(control.max, control.value + (control.value >= 0 ? 2 : -2)));
+					eng.evaluate(probe);
+					solo[side] = windowError(probe, k);
+				}
+				for (let t = 0; t < 3; t++) probe.controls[k * 3 + t].value = keep[t];
+				for (const t of candidate) {
+					const control = probe.controls[k * 3 + t];
+					control.value = Math.max(control.min, Math.min(control.max, control.value + (control.value >= 0 ? 2 : -2)));
+				}
+				eng.evaluate(probe);
+				if (windowError(probe, k) > 4 * probe.tolerance && Math.min(...solo) > 2 * probe.tolerance) { spot = k; pair = candidate; }
+				for (let t = 0; t < 3; t++) probe.controls[k * 3 + t].value = keep[t];
+				eng.evaluate(probe);
+			}
+		}
+		assert.ok(spot >= 0, `${eng.id} must have a point where two tools each carry real loss`);
+		for (const t of pair) {
+			const control = probe.controls[spot * 3 + t];
+			control.value = Math.max(control.min, Math.min(control.max, control.value + (control.value >= 0 ? 2 : -2)));
+		}
+		eng.evaluate(probe);
+		let bestSingle = Infinity;
+		for (let t = 0; t < 3; t++) {
+			const control = probe.controls[spot * 3 + t], keep = control.value;
+			const steps = Math.round((control.max - control.min) / control.step);
+			for (let i = 0; i <= steps; i++) {
+				control.value = control.min + i * control.step;
+				eng.evaluate(probe);
+				bestSingle = Math.min(bestSingle, windowError(probe, spot));
+			}
+			control.value = keep;
+			eng.evaluate(probe);
+		}
+		assert.ok(bestSingle >= probe.tolerance, `${eng.id} one control move must not clear a two-tool corruption (best max error ${bestSingle.toFixed(4)})`);
 	}
 	const forward = create(20261203, options);
 	create(20261203, options, oneA);
