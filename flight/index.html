@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- owns: courier mission shell and standalone classic-script load order
+edit for: mission layout, controls and navigation -->
+<html lang="en">
+<head>
+	<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Courier approach · Iris / Lumi</title><link rel="stylesheet" href="flight.css">
+</head>
+<body>
+	<main>
+		<header><a href="../index.html">← Gold run &amp; curve lab</a><span>IRIS / LUMI <b> / FLIGHT SIMULATOR</b></span><button data-action="new">New route</button></header>
+		<div class="intro"><div><p class="kicker">MISSION 02 / ORBITAL COURIER</p><h1>Bring the medicine home.</h1><p>Guide a supply capsule through eight approach sectors. Keep its trajectory close to the safe corridor before docking.</p></div><div class="mission-meta"><span>ROUTE <b data-ref="seed"></b></span><span>LOCKED AVG <b data-ref="average">—</b></span><span>MISSION TARGET <b>85 / 100</b></span></div></div>
+		<ol class="route" data-ref="route" aria-label="Approach progress"></ol>
+		<div class="layout">
+			<section class="panel telemetry" aria-label="Trajectory telemetry">
+				<div class="panel-head"><div><p class="kicker">LIVE TELEMETRY</p><h2 data-ref="sector"></h2></div><span class="live"><i></i> SIMULATION</span></div>
+				<div class="screen"><div class="screen-head"><span>APPROACH CORRIDOR / CROSS-TRACK</span><span>HIGH ↑</span></div>
+					<svg viewBox="0 0 600 180" role="img" aria-label="Current and next sector: dashed line is the safe trajectory and solid line is the predicted capsule trajectory. Closer lines are safer.">
+						<path class="grid" d="M10 35H590M10 80H590M10 125H590M300 15V145"/><path data-ref="ideal" class="ideal"/><path data-ref="actual" class="actual"/><text x="12" y="170">CURRENT SECTOR</text><text x="310" y="170" data-ref="graph-next">NEXT SECTOR</text>
+					</svg><div class="legend"><span><i class="ideal-key"></i> Safe trajectory</span><span><i class="actual-key"></i> Predicted trajectory</span></div></div>
+				<div class="readings"><div><p class="kicker">CURRENT / ALIGNMENT</p><strong data-ref="current"></strong><span data-ref="current-change"></span><p data-ref="diagnosis"></p></div><div><p class="kicker">NEXT / FORECAST</p><strong data-ref="next"></strong><span data-ref="next-change"></span><p data-ref="forecast-note"></p></div></div>
+				<p class="advice" data-ref="advice" role="status"></p>
+			</section>
+			<section class="panel controls" aria-label="Flight controls">
+				<div class="panel-head"><div><p class="kicker">CAPSULE CONTROL</p><h2>Plan your approach</h2></div><span class="free">FREE TRIALS</span></div>
+				<div class="pocket" aria-live="polite"><span>Here <b data-ref="pocket-current"></b></span><span>Next <b data-ref="pocket-next"></b></span></div>
+				<p class="instruction">Try a setting and watch both sectors. Lock this sector when you’re ready; you can still return one sector to revise.</p>
+				<label class="tool"><span><b>01</b> Position pulse <output data-ref="value-0"></output></span><small>A brief sideways thruster pulse shifts the trajectory immediately. A smaller offset carries forward.</small><input type="range" min="-9" max="9" value="0" data-control="0"><span class="scale"><span>− Shift lower</span><span>Shift higher +</span></span></label>
+				<label class="tool"><span><b>02</b> Drift trim <output data-ref="value-1"></output></span><small>Changes the trajectory’s trend after the sector starts. Strong trim also introduces growing oscillation downstream.</small><input type="range" min="-9" max="9" value="0" data-control="1"><span class="scale"><span>− Lower trend</span><span>Raise trend +</span></span></label>
+				<label class="tool"><span><b>03</b> Oscillation damper <output data-ref="value-2"></output></span><small>Calms oscillations arriving from earlier sectors; it cannot cancel the trend or oscillation created here.</small><input type="range" min="0" max="9" value="0" data-control="2"><span class="scale"><span>Off</span><span>More damping</span></span></label>
+				<div class="trial-actions"><button data-action="undo">Undo change</button><button data-action="reset">Reset to arrival</button></div>
+				<button class="commit" data-action="commit">Lock sector</button><p class="commit-note" data-ref="commit-note"></p>
+			</section>
+		</div>
+		<div class="navigation"><button data-action="back">← Revisit previous sector</button><span data-ref="navigation"></span><button class="next" data-action="advance">Continue →</button></div>
+		<section class="summary" data-ref="summary" hidden tabindex="-1"><p class="kicker">MISSION DEBRIEF</p><h2 data-ref="ending"></h2><p data-ref="ending-detail"></p><button data-action="restart">Fly this route again</button></section>
+		<details><summary>How this simulation works</summary><p>Alignment is a score from 0 to 100 based on the distance between the predicted and safe trajectories across the whole sector. The mission score is the average of all eight locked sectors; 85 or better delivers the medicine on target. Trials cost nothing. Lock a sector to record it, then continue even if alignment is poor.</p><p>Revisiting reopens the previous sector and clears its record and any later records. Earlier sectors stay locked. Edits, undo and reset also reopen the current record. Reset returns to the settings when you entered this sector. Forecasts use the next sector’s current settings, which you can adjust on arrival.</p><p>This is an abstract navigation puzzle, not a real orbital flight model. The position pulse has a small lasting tail; drift trim changes the trend and creates a growing wave; the damper reduces only waves arriving from upstream. The first sector has no incoming wave, so its damper is unavailable. The dashed path is a reachable target. Alignment is 100 / (1 + (RMS error / 0.5)²).</p></details>
+	</main>
+	<script src="../prototype/1/1-b/src/game/model.js"></script><script src="../playground/subpoints.js"></script><script src="../playground/engines/e1b.js"></script><script src="model.js"></script><script src="view.js"></script>
+</body>
+</html>

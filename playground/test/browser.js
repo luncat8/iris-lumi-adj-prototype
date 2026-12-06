@@ -54,6 +54,28 @@ async function run() {
 			loss: column.querySelector('output').textContent,
 			controls: [...column.querySelectorAll('[role="slider"]')].map(slider => [slider.getAttribute('aria-valuenow'), slider.getAttribute('aria-disabled'), slider.querySelector('.pg-slider-ghost').style.top]),
 		})));
+		await page.goto(pathToFileURL(path.join(testRoot, 'flight/index.html')).href);
+		const flightRef = name => page.locator(`[data-ref="${name}"]`);
+		const flightAction = name => page.locator(`[data-action="${name}"]`);
+		assert.match(await flightRef('sector').textContent(), /Sector 1/);
+		assert.equal(await flightAction('advance').isDisabled(), true);
+		assert.equal(await page.locator('[data-control="2"]').isDisabled(), true);
+		const flightForecast = await flightRef('next').textContent();
+		await page.locator('[data-control="1"]').fill('8');
+		assert.notEqual(await flightRef('next').textContent(), flightForecast);
+		await flightAction('undo').click();
+		assert.equal(await flightRef('next').textContent(), flightForecast);
+		await flightAction('commit').click(); await flightAction('advance').click();
+		assert.match(await flightRef('sector').textContent(), /Sector 2/);
+		assert.equal(await page.locator('[data-control="2"]').isDisabled(), false);
+		await flightAction('back').click();
+		assert.match(await flightRef('sector').textContent(), /Sector 1/);
+		for (let k = 0; k < 8; k++) { await flightAction('commit').click(); await flightAction('advance').click(); }
+		assert.equal(await flightRef('summary').isVisible(), true);
+		await flightAction('back').click(); assert.equal(await flightRef('summary').isHidden(), true);
+		await page.setViewportSize({ width: 390, height: 900 });
+		assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Courier game must fit mobile width');
+		await page.setViewportSize({ width: 1440, height: 1100 });
 		await page.goto(pathToFileURL(path.join(testRoot, 'index.html')).href);
 		assert.equal(await page.locator('#gold-game').isVisible(), true);
 		assert.ok((await page.locator('.gold-navigation').boundingBox()).y < 680, 'Desktop decisions must fit without a large introductory area');
@@ -208,6 +230,10 @@ async function run() {
 		for (const input of await page.locator('[data-visibility], [data-influence]').all()) { await input.uncheck(); await input.check(); }
 		const url = `http://127.0.0.1:${server.address().port}/`;
 		await page.goto(url);
+		assert.equal(await page.locator('#gold-game').isVisible(), true);
+		await page.getByRole('link', { name: 'Courier approach ↗' }).click();
+		assert.match(await flightRef('sector').textContent(), /Sector 1/);
+		await page.getByRole('link', { name: 'Gold run & curve lab' }).click();
 		assert.equal(await page.locator('#gold-game').isVisible(), true);
 		await page.getByRole('button', { name: 'Curve lab', exact: true }).click();
 		assert.equal(await sliders.count(), 36);

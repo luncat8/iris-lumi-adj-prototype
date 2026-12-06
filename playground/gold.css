@@ -4,7 +4,8 @@ main { padding: 14px 22px 22px; }
 .gold-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; gap: 12px; border-bottom: 1px solid var(--border); }
 .gold-header strong { font-size: 14px; font-weight: 600; }
 .gold-header strong span { color: #7b8470; font-weight: 400; }
-.gold-header nav { display: flex; gap: 4px; }
+.gold-header nav { display: flex; align-items: center; gap: 4px; }
+.gold-header nav a { padding: 4px 12px; white-space: nowrap; }
 .gold-header nav button { background: transparent; border-color: transparent; padding: 4px 12px; }
 .gold-header nav button[aria-pressed="true"] { background: #fffdf6; border-color: #d6dacb; }
 .gold-runbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; padding: 10px 0 4px; color: #6b7366; font-size: 11px; }
@@ -58,6 +59,8 @@ button.gold-wash:hover { background: #8c7130; }
 .pg-config output { font: 12px ui-monospace, monospace; min-width: 2ch; }
 @media (max-width: 700px) {
 	main { padding: 10px; }
+	.gold-header { flex-wrap: wrap; }
+	.gold-header nav { flex-wrap: wrap; }
 	.gold-header strong { font-size: 12px; }
 	.gold-header strong span { display: none; }
 	.gold-header nav button { padding: 4px 10px; font-size: 11px; }

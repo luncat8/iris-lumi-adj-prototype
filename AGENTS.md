@@ -52,6 +52,8 @@ getObj().data().action()
 
 - keep this map updated when ownership changes:
 	playground/main.js — composition and boot wiring; index.html owns script order.
+	flight/index.html / flight.css — standalone courier mission shell and responsive cockpit.
+	flight/model.js / flight/view.js — courier scenario and rules / controls and telemetry.
 	playground/gold-river.js — seeded gold-specific 1-b target generation; native simulation stays shared.
 	playground/gold-model.js — gold-run rules, recovery scoring, local redo and progression.
 	playground/gold-view.js / gold.css — gold gameplay controls, sluice visualization and mode navigation.
