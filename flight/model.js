@@ -1,15 +1,114 @@
 // owns: flight corridor scenario, trial feedback and checkpoint progression
 // edit for: mission generation, availability, assist and redo rules
 
+const FLIGHT_GATE_TRIES = 8, FLIGHT_HELP = 15;
+const FLIGHT_TRIMS = 4, FLIGHT_DAMPERS = 3, FLIGHT_GAMES = 1;
+// upstream seal slips the next point must answer: pulse and damper by up to 3 and trim
+// by 1 must recover to the mid band with the offered tools; the trim's double slip only
+// has to be answered, since its trend offset is permanent and nothing downstream can
+// wash it out - bigger trim scars are what reopening an earlier point is for
+const FLIGHT_SLIPS = [[0, 3, 55], [1, 1, 55], [1, 2, 0], [2, 3, 55]];
+
 // rolled once per route so each story point offers a different toolset: trim opens at
-// point 2, damper at point 4, and the odds leave some points without a tool or minigame
-function flightAvailability(seed, count) {
-	const random = mulberry32((seed ^ 0x2b9e71d3) >>> 0);
+// point 2, damper at point 4, and the odds leave some points without a minigame. Where
+// a trim is online the damper is offered next with near certainty, a trim persists once
+// offered, and every point keeps the pulse or the trim - no point is dead on arrival.
+function flightAvailability(seed, attempt, count) {
+	const random = mulberry32(((seed ^ 0x2b9e71d3) + attempt * 0x9e3779b9) >>> 0);
 	const odds = [.9, .7, .6, .3], opens = [0, 1, 3, 0];
 	const matrix = new Uint8Array(count * 4);
-	for (let k = 0; k < count; k++) for (let kind = 0; kind < 4; kind++)
-		matrix[k * 4 + kind] = k >= opens[kind] && random() < odds[kind] ? 1 : 0;
+	for (let k = 0; k < count; k++) {
+		for (let kind = 0; kind < 4; kind++) {
+			let chance = odds[kind];
+			if (kind === 1 && k > opens[1] && matrix[(k - 1) * 4 + 1]) chance = .9;
+			if (kind === 2 && k >= opens[2] && (matrix[k * 4 + 1] || (k && matrix[(k - 1) * 4 + 1]))) chance = .95;
+			matrix[k * 4 + kind] = k >= opens[kind] && random() < chance ? 1 : 0;
+		}
+		if (!matrix[k * 4] && !matrix[k * 4 + 1]) matrix[k * 4] = 1;
+	}
 	return matrix;
+}
+
+function flightReading(session, index, out) {
+	const start = session.points[index], end = index + 1 < session.points.length ? session.points[index + 1] : session.N;
+	let square = 0, bias = 0;
+	for (let n = start; n < end; n++) {
+		const error = session.result[n] - session.target[n];
+		square += error * error; bias += error;
+	}
+	out.rms = Math.sqrt(square / (end - start));
+	out.bias = bias / (end - start);
+	out.score = 100 / (1 + (out.rms / .5) ** 2);
+	return out;
+}
+
+const flightRead = { rms: 0, bias: 0, score: 0 };
+
+// exhaustive coordinate passes over the tools one point offers - what a persistent
+// pilot can reach from whatever state the route is in
+function flightPolish(session, k, passes) {
+	for (let pass = 0; pass < passes; pass++) {
+		let moved = false;
+		for (let type = 0; type < 3; type++) {
+			const item = session.controls[k * 3 + type];
+			let best = item.value, top = flightReading(session, k, flightRead).score;
+			for (let value = item.min; value <= item.max; value++) {
+				item.value = value;
+				playground1b.evaluate(session);
+				const got = flightReading(session, k, flightRead).score;
+				if (got > top + 1e-9) { top = got; best = value; moved = true; }
+			}
+			item.value = best;
+			playground1b.evaluate(session);
+		}
+		if (!moved) break;
+	}
+	return flightReading(session, k, flightRead).score;
+}
+
+// a route is accepted only when every point can answer a typical upstream slip with the
+// tools it offers - correctability is a generated property, and a failing roll throws
+// the matrix and the corridor away and draws again
+function flightGate(session) {
+	// a route may not dodge the slip checks by starving its tools: the drift and its
+	// damper must actually be offered along the way, or the corridor has no story
+	let misses = 0, trims = 0, dampers = 0, games = 0;
+	for (let k = 1; k < session.points.length; k++) {
+		trims += session.availability[k * 4 + 1];
+		if (k >= 3) dampers += session.availability[k * 4 + 2];
+		games += session.availability[k * 4 + 3];
+	}
+	if (trims < FLIGHT_TRIMS) misses += FLIGHT_TRIMS - trims;
+	if (dampers < FLIGHT_DAMPERS) misses += FLIGHT_DAMPERS - dampers;
+	if (games < FLIGHT_GAMES) misses += FLIGHT_GAMES - games;
+	for (let k = 1; k < session.points.length; k++) {
+		for (let j = 0; j < k; j++) for (let type = 0; type < 3; type++) {
+			const item = session.controls[j * 3 + type];
+			item.value = session.availability[j * 4 + type] ? item.solution : 0;
+		}
+		playground1b.evaluate(session);
+		for (const [type, span, floor] of FLIGHT_SLIPS) {
+			if (!session.availability[(k - 1) * 4 + type]) continue;
+			const item = session.controls[(k - 1) * 3 + type];
+			for (const sign of [1, -1]) for (let d = 1; d <= span; d++) {
+				const shifted = item.value + sign * d;
+				if (shifted < item.min || shifted > item.max || shifted === item.value) continue;
+				const tools = [session.controls[k * 3].value, session.controls[k * 3 + 1].value, session.controls[k * 3 + 2].value];
+				const slipped = item.value;
+				item.value = shifted;
+				playground1b.evaluate(session);
+				const arrival = flightReading(session, k, flightRead).score;
+				const got = flightPolish(session, k, 2);
+				if (got < floor || (floor === 0 && got < arrival + FLIGHT_HELP)) misses++;
+				item.value = slipped;
+				session.controls[k * 3].value = tools[0];
+				session.controls[k * 3 + 1].value = tools[1];
+				session.controls[k * 3 + 2].value = tools[2];
+				playground1b.evaluate(session);
+			}
+		}
+	}
+	return misses;
 }
 
 function flightMission(engine, seed = 81273) {
@@ -17,18 +116,7 @@ function flightMission(engine, seed = 81273) {
 	const entry = new Int16Array(3), orig = new Int16Array(6), best = new Int16Array(6);
 	const scratch = {}, scratchPrev = {}, minigame = new Uint8Array(count);
 	let session, sector, finished, undoType, undoValue;
-	function reading(index, out) {
-		const start = session.points[index], end = index + 1 < count ? session.points[index + 1] : session.N;
-		let square = 0, bias = 0;
-		for (let n = start; n < end; n++) {
-			const error = session.result[n] - session.target[n];
-			square += error * error; bias += error;
-		}
-		out.rms = Math.sqrt(square / (end - start));
-		out.bias = bias / (end - start);
-		out.score = 100 / (1 + (out.rms / .5) ** 2);
-		return out;
-	}
+	function reading(index, out) { return flightReading(session, index, out); }
 	// every sector's score stays live: an upstream edit repaints downstream points
 	// instead of erasing them, so the route always shows the whole solution state
 	function evaluate() {
@@ -166,29 +254,44 @@ function flightMission(engine, seed = 81273) {
 }
 
 function flightScenario() {
-	function create(seed, options) {
-		const session = playground1b.create(seed, options);
-		const random = mulberry32((seed ^ 0x410d5a17) >>> 0);
-		const integer = (min, max) => min + Math.floor(random() * (max - min + 1));
+	// the corridor is generated from the online tools only, so locked points stay reachable;
+	// every control stays engine-enabled so offline values the helper sets survive evaluation
+	function roll(session, integer, random) {
 		let drift = 0;
 		for (let k = 0; k < session.points.length; k++) {
 			const pulse = session.controls[k * 3], trim = session.controls[k * 3 + 1], damping = session.controls[k * 3 + 2];
-			pulse.solution = integer(-6, 6);
+			// a zero pulse would be a dummy knob and would let a single move win a whole sector
+			pulse.solution = integer(1, 6) * (random() < .5 ? -1 : 1);
 			trim.solution = integer(4, 7) * (drift > 0 ? -1 : drift < 0 ? 1 : random() < .5 ? -1 : 1);
 			drift += trim.solution;
 			damping.solution = k ? integer(5, 9) : 0;
 			pulse.value = pulse.solution; trim.value = trim.solution; damping.value = damping.solution;
 		}
-		// the corridor is generated from the online tools only, so locked points stay reachable;
-		// every control stays engine-enabled so offline values the helper sets survive evaluation
-		session.availability = flightAvailability(seed, session.points.length);
-		for (let k = 0; k < session.points.length; k++) for (let type = 0; type < 3; type++) {
-			const item = session.controls[k * 3 + type];
-			if (!session.availability[k * 4 + type]) { item.solution = 0; item.value = 0; }
+	}
+	function create(seed, options) {
+		const session = playground1b.create(seed, options);
+		const random = mulberry32((seed ^ 0x410d5a17) >>> 0);
+		const integer = (min, max) => min + Math.floor(random() * (max - min + 1));
+		let best = null;
+		for (let attempt = 0; attempt < FLIGHT_GATE_TRIES; attempt++) {
+			roll(session, integer, random);
+			session.availability = flightAvailability(seed, attempt, session.points.length);
+			for (let k = 0; k < session.points.length; k++) for (let type = 0; type < 3; type++) {
+				const item = session.controls[k * 3 + type];
+				if (!session.availability[k * 4 + type]) { item.solution = 0; item.value = 0; }
+			}
+			playground1b.evaluate(session);
+			session.target.set(session.result);
+			for (const item of session.controls) item.value = 0;
+			playground1b.evaluate(session);
+			const misses = flightGate(session);
+			if (!best || misses < best.misses)
+				best = { misses, availability: session.availability, solutions: session.controls.map(item => item.solution), target: Float64Array.from(session.target) };
+			if (!best.misses) break;
 		}
-		playground1b.evaluate(session);
-		session.target.set(session.result);
-		for (const item of session.controls) item.value = 0;
+		session.availability = best.availability;
+		session.controls.forEach((item, i) => { item.solution = best.solutions[i]; item.value = 0; });
+		session.target.set(best.target);
 		playground1b.evaluate(session);
 		return session;
 	}
