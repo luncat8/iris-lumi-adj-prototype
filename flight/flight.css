@@ -18,14 +18,15 @@ h1, h2, p { margin: 0; } h1 { font-size: clamp(22px, 2.6vw, 32px); letter-spacin
 .intro .kicker { color: #e2bb79; margin-bottom: 7px; }
 .mission-meta { display: flex; flex-wrap: wrap; gap: 10px 22px; white-space: nowrap; font: 10px ui-monospace, monospace; color: #708b93; }
 .mission-meta b { display: block; color: #d6e4e6; margin-top: 7px; font-size: 13px; }
-.route { display: flex; justify-content: space-between; list-style: none; padding: 0; margin: 8px 0 14px; background: linear-gradient(#405661, #405661) center/100% 1px no-repeat; }
-.route li { display: grid; place-items: center; }
-.route .dot { width: 30px; height: 30px; padding: 0; border: 1px solid #48616b; background: #162630; color: #8aa0a7; border-radius: 50%; font: 11px ui-monospace, monospace; cursor: pointer; }
-.route .dot:hover { border-color: #93d9c7; }
-.route .dot.good { background: #a4e2cb; color: #10232a; border-color: #a4e2cb; }
-.route .dot.mid { background: #e2bb79; color: #2a1f0c; border-color: #e2bb79; }
-.route .dot.poor { background: #e07a5f; color: #2a1208; border-color: #e07a5f; }
-.route .dot.current { border-color: #e8c781; box-shadow: 0 0 0 2px #0c151c, 0 0 0 4px #e8c781; }
+.route { display: flex; justify-content: space-between; list-style: none; padding: 0; margin: 8px 0 14px; background: linear-gradient(#405661, #405661) 0 15px/100% 1px no-repeat; }
+.route li { display: grid; justify-items: center; gap: 3px; }
+.route .dot { width: 30px; height: 30px; padding: 0; border: 2px solid #48616b; background: #162630; color: #8aa0a7; border-radius: 50%; font: 11px ui-monospace, monospace; cursor: pointer; }
+.route .dot:hover { filter: brightness(1.15); }
+.route .good { --level: #a4e2cb; --ink: #10232a; } .route .mid { --level: #e2bb79; --ink: #2a1f0c; } .route .poor { --level: #e07a5f; --ink: #2a1208; }
+.route .dot { border-color: var(--level); color: var(--level); }
+.route .dot.sealed { background: var(--level); color: var(--ink); }
+.route .dot.current { box-shadow: 0 0 0 2px #0c151c, 0 0 0 4px #e8c781; }
+.route .percent { color: var(--level); font: 10px ui-monospace, monospace; }
 .layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(310px, .85fr); gap: 14px; align-items: start; }
 .panel { background: #17262f; border: 1px solid #354955; border-radius: 8px; overflow: hidden; }
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 16px; }

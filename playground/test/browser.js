@@ -61,6 +61,9 @@ async function run() {
 		assert.match(await flightRef('sector').textContent(), /Sector 1/);
 		assert.equal(await page.locator('.route .dot').count(), 8, 'Every point is a chapter button');
 		assert.equal(await page.locator('.route .dot.current').count(), 1);
+		assert.equal(await page.locator('.route .dot.good, .route .dot.mid, .route .dot.poor').count(), 8, 'Every point shows its live level before sealing');
+		assert.equal(await page.locator('.route .percent').count(), 8, 'Every point shows its alignment percentage');
+		assert.match(await page.locator('.route .percent').first().textContent(), /^\d+%$/);
 		assert.equal(await page.locator('[data-control="2"]').isDisabled(), true);
 		assert.equal(await flightRef('minigame-block').isHidden(), true, 'No minigame at point 1 on this route');
 		assert.match(await flightRef('availability').textContent(), /Offline here/);
@@ -71,8 +74,8 @@ async function run() {
 		assert.equal(await flightRef('next').textContent(), flightForecast);
 		await flightDot(1).click();
 		assert.match(await flightRef('sector').textContent(), /Sector 2/);
-		assert.match(await flightRef('solved').textContent(), /1\/8/, 'Moving on records the crossed sector');
-		assert.equal(await page.locator('.route .dot.good, .route .dot.mid, .route .dot.poor').count(), 1, 'The recorded sector is colored by its level');
+		assert.match(await flightRef('sealed').textContent(), /1\/8/, 'Moving on seals the crossed sector');
+		assert.equal(await page.locator('.route .dot.sealed').count(), 1, 'The sealed sector is filled');
 		assert.equal(await page.locator('.route .dot.current').count(), 1, 'The current point keeps the double border');
 		assert.equal(await page.locator('[data-control="2"]').isDisabled(), true, 'Damper stays closed until sector 4');
 		assert.equal(await flightRef('minigame-block').isVisible(), true, 'Point 2 opens the minigame');
@@ -82,17 +85,22 @@ async function run() {
 		assert.match(await flightRef('minigame-value').textContent(), /90%/);
 		await flightDot(0).click();
 		assert.match(await flightRef('sector').textContent(), /Sector 1/);
-		assert.match(await flightRef('solved').textContent(), /1\/8/, 'Opening an earlier point preserves its record');
+		assert.match(await flightRef('sealed').textContent(), /1\/8/, 'Opening an earlier point preserves its seal');
+		const flightPercents = await page.locator('.route .percent').allTextContents();
+		await page.locator('[data-control="0"]').fill(String(9));
+		assert.equal(await page.locator('.route .dot.sealed').count(), 1, 'An edit never clears point states');
+		assert.notDeepEqual(await page.locator('.route .percent').allTextContents(), flightPercents, 'An edit repaints downstream percentages');
+		await flightAction('undo').click();
 		for (let k = 1; k <= 7; k++) {
 			await flightDot(k).click();
 			if (k === 3) assert.equal(await page.locator('[data-control="2"]').isDisabled(), false, 'Damper opens at sector 4');
 		}
 		await flightDot(7).click();
 		assert.equal(await flightRef('summary').isVisible(), true, 'Sealing the final point completes the mission');
-		assert.match(await flightRef('solved').textContent(), /8\/8/);
+		assert.match(await flightRef('sealed').textContent(), /8\/8/);
 		await flightDot(0).click(); assert.equal(await flightRef('summary').isHidden(), true);
-		assert.match(await flightRef('solved').textContent(), /8\/8/, 'Revisiting a completed route preserves all records');
-		assert.equal(await page.locator('.route .dot.good, .route .dot.mid, .route .dot.poor').count(), 8);
+		assert.match(await flightRef('sealed').textContent(), /8\/8/, 'Revisiting a completed route preserves all seals');
+		assert.equal(await page.locator('.route .dot.sealed').count(), 8);
 		await page.setViewportSize({ width: 390, height: 900 });
 		assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Courier game must fit mobile width');
 		await page.setViewportSize({ width: 1440, height: 1100 });

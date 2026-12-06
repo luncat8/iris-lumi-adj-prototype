@@ -8,7 +8,7 @@ const actions = {};
 for (const node of document.querySelectorAll('[data-action]')) actions[node.dataset.action] = node;
 const controls = document.querySelectorAll('[data-control]');
 const TOOL_NAMES = ['Position pulse', 'Drift trim', 'Oscillation damper', 'Minigame'];
-const sectors = [], here = {}, next = {};
+const sectors = [], percents = [], here = {}, next = {};
 for (let k = 0; k < mission.count; k++) {
 	const item = document.createElement('li');
 	const dot = document.createElement('button');
@@ -16,9 +16,13 @@ for (let k = 0; k < mission.count; k++) {
 	dot.className = 'dot';
 	dot.dataset.goto = String(k);
 	dot.textContent = String(k + 1);
-	item.append(dot);
+	const percent = document.createElement('span');
+	percent.className = 'percent';
+	percent.setAttribute('aria-hidden', 'true');
+	item.append(dot, percent);
 	refs.route.append(item);
 	sectors.push(dot);
+	percents.push(percent);
 }
 function difference(value, baseline) {
 	const delta = value - baseline;
@@ -87,10 +91,11 @@ function render() {
 	if (hasNext) mission.reading(mission.sector + 1, next);
 	drawTrajectory(hasNext);
 	refs.seed.textContent = String(mission.seed);
-	let lockedCount = 0;
-	for (const score of mission.records) if (score >= 0) lockedCount++;
-	refs.average.textContent = lockedCount ? `${(mission.total() / lockedCount).toFixed(1)} / 100` : '—';
-	refs.solved.textContent = `${lockedCount}/${mission.count} · ${Math.round(lockedCount / mission.count * 100)}%`;
+	let sealedCount = 0, solvedCount = 0;
+	for (let k = 0; k < mission.count; k++) { sealedCount += mission.sealed[k]; if (mission.scores[k] >= 85) solvedCount++; }
+	refs.average.textContent = sealedCount ? `${(mission.total() / sealedCount).toFixed(1)} / 100` : '—';
+	refs.sealed.textContent = `${sealedCount}/${mission.count}`;
+	refs.solved.textContent = `${solvedCount}/${mission.count} · ${Math.round(solvedCount / mission.count * 100)}%`;
 	refs.sector.textContent = `Sector ${mission.sector + 1} of ${mission.count}`;
 	refs.current.textContent = `${here.score.toFixed(1)} / 100`;
 	refs['pocket-current'].textContent = here.score.toFixed(1);
@@ -117,8 +122,7 @@ function render() {
 	refs['minigame-block'].hidden = !mission.available(3);
 	refs.minigame.value = mission.minigame[mission.sector];
 	refs['minigame-value'].textContent = `${mission.minigame[mission.sector]}%`;
-	const locked = mission.records[mission.sector] >= 0;
-	refs['lock-note'].textContent = locked ? `${mission.records[mission.sector].toFixed(1)} alignment recorded. Edits reopen this sector and the ones after.` : 'Tune freely. This alignment records when you move on.';
+	refs['lock-note'].textContent = mission.sealed[mission.sector] ? 'Sealed. Its alignment stays live and counts toward the mission as you keep tuning.' : 'Tune freely. This sector seals when you move on.';
 	actions.undo.disabled = !mission.canUndo;
 	actions.reset.disabled = mission.finished;
 	refs.summary.hidden = !mission.finished;
@@ -128,12 +132,11 @@ function render() {
 		refs['ending-detail'].textContent = `Mission alignment: ${score.toFixed(1)} / 100. ${score >= 85 ? 'The medicine arrived safely within the target corridor.' : 'The goal is 85. Retry this route or open an earlier point to improve the final approach.'}`;
 	}
 	for (let k = 0; k < sectors.length; k++) {
-		const score = mission.records[k];
-		const classes = ['dot'];
-		if (k === mission.sector) classes.push('current');
-		if (score >= 0) classes.push(levelOf(score));
-		sectors[k].className = classes.join(' ');
-		sectors[k].setAttribute('aria-label', `Sector ${k + 1}: ${score >= 0 ? `${score.toFixed(1)} alignment recorded` : 'not recorded'}`);
+		const score = mission.scores[k], level = levelOf(score), seal = mission.sealed[k];
+		sectors[k].className = `dot ${level}${seal ? ' sealed' : ''}${k === mission.sector ? ' current' : ''}`;
+		percents[k].className = `percent ${level}`;
+		percents[k].textContent = `${Math.round(score)}%`;
+		sectors[k].setAttribute('aria-label', `Sector ${k + 1}: ${score.toFixed(1)} alignment, ${seal ? 'sealed' : 'not sealed'}`);
 		if (k === mission.sector) sectors[k].setAttribute('aria-current', 'step'); else sectors[k].removeAttribute('aria-current');
 	}
 }
