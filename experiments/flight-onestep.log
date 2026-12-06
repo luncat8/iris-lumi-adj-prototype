@@ -1,0 +1,11 @@
+damaged_arrivals=3057 one_step_wins_tol=8
+win cls=damper d1 seed=34 k=4 before=24.9 one=100.00 oneMaxErr=0.0000
+win cls=damper d2 seed=34 k=4 before=24.9 one=100.00 oneMaxErr=0.0000
+win cls=damper d3 seed=34 k=4 before=24.9 one=100.00 oneMaxErr=0.0000
+win cls=damper d1 seed=34 k=6 before=28.1 one=100.00 oneMaxErr=0.0000
+win cls=damper d2 seed=34 k=6 before=28.1 one=100.00 oneMaxErr=0.0000
+win cls=damper d1 seed=34 k=6 before=28.1 one=100.00 oneMaxErr=0.0000
+win cls=damper d2 seed=34 k=6 before=28.1 one=100.00 oneMaxErr=0.0000
+win cls=damper d3 seed=34 k=6 before=28.1 one=100.00 oneMaxErr=0.0000
+best_single_max_err: min=0.000 p01=0.100 p10=0.391 median=1.223
+damage60plus: n=24 min_one_max_err=0.100
