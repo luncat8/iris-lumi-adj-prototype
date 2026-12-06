@@ -19,3 +19,14 @@ next: playtest whether pilots understand the drift/damping distinction and use t
 - decision: unavailable tools flip `enabled=false`, so the shared 1-b evaluate forces them to zero and the witness masks their solutions — the same pattern the sector-1 damper already used.
 - pitfall: `.tool { display:block }` overrides the `hidden` attribute; `.tool[hidden]` is required (full note in findings).
 - next: playtest whether players read the offline note and use the minigame tiers; consider tuning the availability odds per route.
+
+## flight.3 — minigame helper flies every tool
+- changed: `flight/model.js` — feature; full-precision assist tiers (100/90) search every tool including offline ones (`improve(from, mask, helper)`); flight sessions keep all controls engine-enabled and the pilot is gated by the availability matrix (`set`, degraded tiers), so helper-set offline values survive evaluation; corridor generation zeroes offline values explicitly.
+- changed: `flight/view.js` — feature; offline sliders read "Locked" until the helper sets them, then show the helper's value.
+- changed: `flight/index.html` — feature; minigame and help copy state the autopilot rule.
+- changed: `playground/test/flight.js` — validation; messy-point-8 route proves full tiers move the offline pulse and damper and improve the sector, degraded tiers leave offline sliders at 0, pilot edits still rejected, helper values survive later edits.
+- changed: `plan-flight.md`, `findings-pitfalls-skills.md` — docs; helper-access rule and the engine-zeroing pitfall.
+- validation: `npm test` (contract, gold, flight, browser) pass; balance player 97.0 unchanged — the pilot path is untouched.
+- decision: full tiers are the autopilot (availability limits the pilot, not the helper); degraded tiers stay inside online trim+damping. Offline moves are rare by design — the corridor is built from online tools, so they pay off only on inherited messes (counter-slope via offline trim, wave damping via offline damper).
+- pitfall: `playground1bEvaluate` zeroes disabled controls on every evaluate, so searching over them silently no-ops (full note in findings).
+- next: playtest whether the minigame reads as "the autopilot fixes what you cannot"; consider a balance pass for routes where minigame-only points strand large messes.
