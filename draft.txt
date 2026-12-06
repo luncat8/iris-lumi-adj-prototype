@@ -123,3 +123,9 @@ make plan to access and play examples from Curve laboratory - as a scenario or p
 
 test engines for possible to correct result: in flight example i encounter that if loss is not near 0 then it hard to fix and finally result will be bad. but idea of 3-rd adj dumping or smooth is to be able more or less correct results.
 in other side game should not be so easy and should not allow to fix all loss to 0 with just 1 step from any cases
+
+some adj curves may be predefined: for example if in real game 1st adj -3...3 implemented as a dress of character we may want to have fixed best sequence that is written to storyline. and minigames appears not randomly but in the some place.
+ to be possible need improve generator to use predefined values as optimal choice for example 0,1,1,2,... and minigames: 0,0,1,... and pass to generator to create game curves with desired difficulty, balance, length.
+ your task is improve system to be easy to use by game designer:
+ what input, analyze difficulty and solvability, recommend (e.g. restrict usage of 2nd adj in more levels, or make minigame hard to solve, etc)
+
