@@ -73,6 +73,13 @@ edit for: static structure and engine dependency loading -->
 		<p class="pg-lead">Independent sandbox · Move the sliders until the colored curve meets the dark target. Every adjustment affects only its point and the future.</p>
 		<fieldset class="pg-controls" data-ui="controls">
 			<legend class="sr-only">Level and solver controls</legend>
+			<div class="pg-toolbar pg-examples">
+				<label>Example <select data-ui="preset" aria-label="Example"></select></label>
+				<button type="button" data-action="load" data-ui="load">Load</button>
+				<button type="button" data-action="play" class="primary">Play</button>
+				<button type="button" data-action="resume" data-ui="resume" hidden>Resume play</button>
+				<p class="pg-preset-preview" data-ui="preset-preview"></p>
+			</div>
 			<div class="pg-toolbar pg-config">
 				<label>Engine <select data-ui="engine" aria-label="Engine"></select></label>
 				<label>Seed <input data-ui="seed" aria-label="Seed" type="number" min="0" max="4294967295" step="1"></label>
@@ -106,6 +113,15 @@ edit for: static structure and engine dependency loading -->
 			<span>Matched <b class="num" data-ui="matched">—</b></span>
 			<span class="pg-win" data-ui="win"></span>
 		</div>
+		<section class="pg-play" data-ui="play" aria-label="Chapter play" hidden>
+			<div class="pg-play-head">
+				<div><p class="pg-play-kicker">PLAY · <span data-play="example"></span></p><h2 data-play="chapter"></h2></div>
+				<div class="pg-play-stats"><span>Here <b class="num" data-play="current"></b></span><span>Next <b class="num" data-play="next"></b></span><span>Sealed <b class="num" data-play="sealed"></b></span><span>Matched <b class="num" data-play="matched"></b></span></div>
+			</div>
+			<p class="pg-play-note" data-play="note" role="status"></p>
+			<div class="pg-toolbar"><button type="button" data-play-action="reset" data-play="reset">Reset chapter</button><button type="button" class="primary" data-play-action="seal" data-play="seal">Seal &amp; next</button><button type="button" data-play-action="restart">Restart</button><button type="button" data-play-action="leave">Back to lab</button></div>
+			<div class="pg-play-summary" data-play="summary" hidden><h2 data-play="ending"></h2><p data-play="ending-detail"></p></div>
+		</section>
 		<section id="pg-plot" class="pg-plot" aria-label="Curve chart and adjustments">
 			<div class="pg-legend">
 				<span class="pg-target-key">Target</span><span class="pg-result-key">Current · loss color</span>
@@ -129,6 +145,7 @@ edit for: static structure and engine dependency loading -->
 		<details class="pg-help"><summary>How the adjustments work</summary>
 			<p>The active engine's three adjustment types are summarized above the plot; each engine keeps its native ranges and puzzle generator.</p>
 			<p>Adjustments affect only their point and the future. All samples must be within tolerance, not just the points with sliders. “3rd at 30%” retains a seeded selection of 3rd controls and builds a reachable target from that selection. Changing level options starts a fresh puzzle.</p>
+			<p>Examples are named engine, seed and settings combinations; Load opens one here, Play opens it one point at a time. In Play, each column header is a chapter: its color and percentage always show that chapter’s live alignment (the tolerance is 90%), filled headers are sealed and only the current column’s sliders move. Seal &amp; next seals the chapter and moves on; clicking a later header seals every chapter in between, clicking an earlier one only moves there. Edits never clear a header, they repaint every chapter they affect. Back to lab keeps the attempt; lab tools used meanwhile mark it as assisted.</p>
 			<p>Auto-fit searches from zero without reading the stored solution. Human-like emulates a typical player left to right (adjusting 1st → 2nd → 3rd one slider at a time, moving on once within tolerance, retrying once, and stepping back at most one point on large errors); the other buttons optimize across the whole curve. These are heuristic searches, not proofs that a failed fit is impossible.</p>
 		</details>
 		</section>
@@ -162,6 +179,7 @@ edit for: static structure and engine dependency loading -->
 	<script src="playground/gui-chart.js"></script>
 	<script src="playground/gui-grid.js"></script>
 	<script src="playground/gui-toolbar.js"></script>
+	<script src="playground/play-view.js"></script>
 	<script src="playground/session.js"></script>
 	<script src="playground/gold-river.js"></script>
 	<script src="playground/gold-model.js"></script>
