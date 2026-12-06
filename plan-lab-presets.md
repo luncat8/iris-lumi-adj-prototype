@@ -29,7 +29,7 @@ Consequences: a chapter strip must hold 40 chapters on a phone, so chapter state
 ## Chapter state
 
 - Chapter k watches samples `[points[k], points[k+1])`; the last ends at `N`.
-- Chapter alignment = `100 / (1 + (max|Δ| / (3·tolerance))²)`, so the engine's strict tolerance maps to 90%. **Matched** uses the engine's strict rule `max|Δ| < tolerance` (alignment above 90). Levels: matched = mint, max|Δ| below 3·tolerance (≥ 50%) = amber, else red.
+- Chapter alignment is log-scaled on r = max|Δ| / tolerance: `100 − 10·r` below the tolerance, `90·(1 − log10(r)/3)` above it, floored at 0. The engine's strict tolerance maps to 90%, 10× to 60%, 1000× to 0%. A log scale is required because unadjusted 1-b errors reach hundreds of tolerances; a ratio curve reads 0% until the final step and shows no progress. **Matched** uses the engine's strict rule `max|Δ| < tolerance` (alignment above 90). Levels: matched = mint, ≥ 60% = amber, else red — the same bands players learn in the Courier approach.
 - **Every chapter always shows its live state**: level color and rounded alignment percentage on every column header, recomputed after every evaluation. Edits upstream repaint downstream chapters; nothing is ever cleared.
 - **Sealing** is a flag, never a frozen score. Seal & next seals the current chapter and moves on; clicking a later chapter seals every chapter crossed; clicking the current chapter seals it; clicking an earlier chapter only moves focus. Sealed headers are filled, unsealed ones ringed. Edits and resets never unseal.
 - The arrival baseline is the current chapter's control values when focus arrives; Reset chapter restores them. No-op edits change nothing.

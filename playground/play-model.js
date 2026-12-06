@@ -6,7 +6,12 @@ function playgroundPlay() {
 	let errors = new Float64Array(0), scores = new Float64Array(0), sealed = new Uint8Array(0);
 	const here = [];
 	let arrival = new Float64Array(0);
-	function alignment(error) { return 100 / (1 + (error / (3 * session.tolerance)) ** 2); }
+	// log scale because unadjusted errors reach hundreds of tolerances (1-b); a ratio
+	// curve would read 0% until the last step. tolerance = 90%, 1000x tolerance = 0%
+	function alignment(error) {
+		const ratio = error / session.tolerance;
+		return ratio < 1 ? 100 - 10 * ratio : Math.max(0, 90 * (1 - Math.log10(ratio) / 3));
+	}
 	function last(k) { return k + 1 < count ? session.points[k + 1] : session.N; }
 	// scores stay live for every chapter: an upstream edit repaints what it affects
 	// instead of clearing records, so the column headers always show the whole state

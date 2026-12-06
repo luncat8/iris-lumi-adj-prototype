@@ -63,6 +63,7 @@ for (const preset of presets) {
 		assert.equal(play.error(k), max, `${preset.id} chapter ${k} watches its own samples`);
 		assert.equal(play.matched(k), max < s.tolerance, 'Matched uses the strict engine tolerance');
 		assert.equal(play.score(k) > 90, play.matched(k), 'The tolerance maps to 90% alignment');
+		assert.ok(play.score(k) >= 0 && play.score(k) <= 100);
 	}
 	assert.ok(play.controls.every(control => control.x === s.points[0]), 'Chapter controls come from descriptors at its x');
 	assert.ok(play.controls.length >= 3, 'Every chapter carries all its descriptors, including extra types');
@@ -107,4 +108,9 @@ solved.markAssisted(); assert.equal(solved.assisted, true);
 const unsolved = witnessRun(base, false); unsolved.next();
 assert.equal(unsolved.finished, true); assert.equal(unsolved.success, false, 'Sealing poor chapters finishes without success');
 assert.ok(unsolved.worst >= unsolved.session.tolerance);
+const scale = api.play(); scale.start(engineOf('1-b'), create(base));
+const tolerance = scale.session.tolerance, probe = scale.session.result;
+const scoreAt = error => { probe.fill(0); scale.session.target.fill(0); probe[0] = error; scale.refresh(); return scale.score(0); };
+assert.ok(Math.abs(scoreAt(tolerance) - 90) < 1e-9 && Math.abs(scoreAt(10 * tolerance) - 60) < 1e-9 && scoreAt(1000 * tolerance) === 0, 'Alignment is log-scaled on tolerance multiples');
+assert.ok(scoreAt(150 * tolerance) > 20, 'A typical unadjusted 1-b error still shows progress room');
 console.log('Chapter play: live chapter state, seals, gating, reset and finish passed on every engine.');
