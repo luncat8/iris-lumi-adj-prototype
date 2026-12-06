@@ -46,7 +46,7 @@ function flightMission(engine, seed = 81273) {
 	function set(type, value) {
 		if (finished || !Number.isInteger(type) || type < 0 || type > 2 || !Number.isFinite(value)) return;
 		const item = control(type);
-		if (!item.enabled) return;
+		if (!available(type)) return;
 		const next = Math.max(item.min, Math.min(item.max, Math.round(value)));
 		if (item.value === next) return;
 		undoType = type; undoValue = item.value; item.value = next;
@@ -81,13 +81,15 @@ function flightMission(engine, seed = 81273) {
 		if (from < sector) min = Math.min(min, reading(from, scratchPrev).score);
 		return min;
 	}
-	function improve(from, mask) {
+	// the helper is the autopilot: full tiers may use every tool including offline ones,
+	// degraded tiers stay inside the player's online trim and damping
+	function improve(from, mask, helper) {
 		for (let pass = 0; pass < 4; pass++) {
 			let moved = false;
 			for (let k = sector; k >= from; k--) for (let type = 0; type < 3; type++) {
 				if (!(mask & (1 << type))) continue;
 				const item = session.controls[k * 3 + type];
-				if (!item.enabled) continue;
+				if (!helper && !session.availability[k * 4 + type]) continue;
 				let keep = item.value, top = objective(from);
 				for (let value = item.min; value <= item.max; value++) {
 					item.value = value; engine.evaluate(session);
@@ -119,7 +121,7 @@ function flightMission(engine, seed = 81273) {
 			const t = step / 10;
 			for (let type = 1; type <= 2; type++) {
 				const item = session.controls[sector * 3 + type];
-				if (item.enabled) item.value = Math.round(orig[type] + t * (best[type] - orig[type]));
+				if (session.availability[sector * 4 + type]) item.value = Math.round(orig[type] + t * (best[type] - orig[type]));
 			}
 			engine.evaluate(session);
 			const score = reading(sector, scratch).score;
@@ -131,7 +133,7 @@ function flightMission(engine, seed = 81273) {
 		const t = win / 10;
 		for (let type = 1; type <= 2; type++) {
 			const item = session.controls[sector * 3 + type];
-			if (item.enabled) item.value = Math.round(orig[type] + t * (best[type] - orig[type]));
+			if (session.availability[sector * 4 + type]) item.value = Math.round(orig[type] + t * (best[type] - orig[type]));
 		}
 		engine.evaluate(session);
 		settle(from);
@@ -146,8 +148,8 @@ function flightMission(engine, seed = 81273) {
 		for (let k = from; k <= sector; k++) for (let type = 0; type < 3; type++) orig[n++] = session.controls[k * 3 + type].value;
 		// the current sector is solved on its own first, so the pair search that follows
 		// cannot spend its score while dragging the previous sector up
-		improve(sector, mask);
-		if (from < sector) improve(from, mask);
+		improve(sector, mask, !degraded);
+		if (from < sector) improve(from, mask, !degraded);
 		if (!degraded) { settle(from); return; }
 		degrade(from, minigame[sector]);
 	}
@@ -171,12 +173,12 @@ function flightScenario() {
 			damping.solution = k ? integer(5, 9) : 0;
 			pulse.value = pulse.solution; trim.value = trim.solution; damping.value = damping.solution;
 		}
-		// the corridor is generated from the online tools only, so locked points stay reachable
+		// the corridor is generated from the online tools only, so locked points stay reachable;
+		// every control stays engine-enabled so offline values the helper sets survive evaluation
 		session.availability = flightAvailability(seed, session.points.length);
 		for (let k = 0; k < session.points.length; k++) for (let type = 0; type < 3; type++) {
 			const item = session.controls[k * 3 + type];
-			item.enabled = !!session.availability[k * 4 + type];
-			if (!item.enabled) item.solution = 0;
+			if (!session.availability[k * 4 + type]) { item.solution = 0; item.value = 0; }
 		}
 		playground1b.evaluate(session);
 		session.target.set(session.result);
