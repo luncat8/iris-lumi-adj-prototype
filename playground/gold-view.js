@@ -56,25 +56,57 @@ function goldRunView(root, run, modeButtons, lab, onLab) {
 	function disable(name, value) {
 		for (const node of actions[name]) node.disabled = value;
 	}
+	function changeText(value, baseline) {
+		const delta = value - baseline;
+		if (Math.abs(delta) < .05) return 'no change since arrival';
+		return `${delta > 0 ? '+' : '−'}${Math.abs(delta).toFixed(1)} g since arrival`;
+	}
+	function drawProfile(hasNext) {
+		const s = run.session;
+		const start = s.points[run.station];
+		const middle = hasNext ? s.points[run.station + 1] : s.N;
+		const end = hasNext && run.station + 2 < run.count ? s.points[run.station + 2] : s.N;
+		let min = Infinity, max = -Infinity;
+		for (let n = start; n < end; n++) {
+			min = Math.min(min, s.target[n], s.result[n]);
+			max = Math.max(max, s.target[n], s.result[n]);
+		}
+		const range = Math.max(max - min, .1);
+		let target = '', actual = '';
+		for (let n = start; n < end; n++) {
+			const isNext = n >= middle;
+			const first = isNext ? middle : start;
+			const last = isNext ? end : middle;
+			const x = (isNext ? 308 : 8) + 280 * (n - first) / Math.max(1, last - first - 1);
+			const command = n === first ? 'M' : 'L';
+			target += `${command}${x} ${70 - 58 * (s.target[n] - min) / range} `;
+			actual += `${command}${x} ${70 - 58 * (s.result[n] - min) / range} `;
+		}
+		refs['profile-target'].setAttribute('d', target);
+		refs['profile-actual'].setAttribute('d', actual);
+		refs['profile-next-label'].textContent = hasNext ? 'NEXT' : 'RIVER MOUTH';
+	}
 	function render() {
 		run.measure(run.station, current);
 		const hasNext = run.station + 1 < run.count;
 		if (hasNext) run.measure(run.station + 1, next);
+		drawProfile(hasNext);
 		refs.location.textContent = `STATION ${run.station + 1} / ${run.count} · ${run.station < 3 ? 'UPPER REACH' : run.station < 6 ? 'RIVER BEND' : 'LOWER REACH'}`;
 		refs.total.textContent = `${run.total().toFixed(1)} g`;
 		refs.seed.textContent = `1-b · River ${run.seed}`;
 		refs.current.textContent = `${current.grams.toFixed(1)} g · ${Math.round(current.recovery * 100)}%`;
 		refs['current-meter'].value = current.recovery * 100;
+		refs['current-change'].textContent = `out of 10 g · ${changeText(current.grams, run.entryCatch[0])}`;
 		refs['pocket-current'].textContent = `${current.grams.toFixed(1)} g`;
 		refs['pocket-next'].textContent = hasNext ? `${next.grams.toFixed(1)} g` : 'Finish';
 		refs.next.textContent = hasNext ? `${next.grams.toFixed(1)} g · ${Math.round(next.recovery * 100)}%` : 'River mouth';
 		refs['next-meter'].hidden = !hasNext;
 		refs['next-meter'].value = next.recovery * 100;
-		refs['next-caption'].textContent = hasNext ? "at its current settings" : 'No more downstream stations';
-		refs.forecast.textContent = !hasNext ? 'Make this last catch count.' : next.recovery >= .85 ? 'Promising next catch.' : 'Losses ahead: check flow and incoming waves.';
+		refs['next-caption'].textContent = hasNext ? `out of 10 g · ${changeText(next.grams, run.entryCatch[1])}` : 'No more downstream stations';
+		refs.forecast.textContent = !hasNext ? 'Make this last catch count.' : 'Forecast at its current settings; tune them at the next station.';
 		refs.condition.textContent = current.recovery >= .85 ? 'GOLD SETTLING CLEANLY' : current.recovery >= .5 ? 'SOME GOLD ESCAPING' : 'HEAVY LOSSES';
-		refs.diagnosis.textContent = current.recovery >= .85 ? 'Clean, consistent catch.' : Math.abs(current.bias) > current.rms * .65 ? (current.bias > 0 ? 'Too high: lower gate or flow.' : 'Too low: raise gate or flow.') : run.station === 0 ? 'Uneven catch: tune water flow.' : 'Uneven catch: tune flow, then baffles.';
-		refs.advice.textContent = run.finished ? 'Run complete. Retry or try a new river.' : current.recovery < .5 && run.canBack() ? 'Large losses? Go back one station to fix the incoming setup.' : run.station === 0 ? 'Tune gate + flow. Baffles open at station 2: no incoming wave yet.' : 'Gate shifts the catch; flow shapes it; baffles calm incoming waves.';
+		refs.diagnosis.textContent = current.recovery >= .85 ? 'Clean, consistent catch.' : Math.abs(current.bias) > current.rms * .65 ? (current.bias > 0 ? 'Mostly above ideal: try lowering the gate.' : 'Mostly below ideal: try raising the gate.') : run.station === 0 ? 'Uneven catch: tune water flow.' : 'Uneven catch: tune flow, then baffles.';
+		refs.advice.textContent = run.finished ? 'Run complete. Retry or try a new river.' : current.recovery < .5 && run.canBack() ? 'Large losses? Try tuning here first, or go back one station to change the incoming setup.' : run.station === 0 ? 'Tune gate + flow. Baffles open at station 2: no incoming wave yet.' : 'Gate shifts the catch; flow shapes it; baffles calm incoming waves.';
 		for (let type = 0; type < 3; type++) {
 			const item = run.control(type);
 			inputs[type].value = item.value;
@@ -87,8 +119,9 @@ function goldRunView(root, run, modeButtons, lab, onLab) {
 		disable('advance', run.finished || !washed);
 		disable('back', !run.canBack());
 		disable('restore', run.finished);
+		disable('undo', !run.canUndo);
 		actions.advance[0].textContent = run.station === run.count - 1 ? 'Finish expedition →' : 'Next station →';
-		refs.navigation.textContent = run.finished ? 'All eight catches recorded.' : washed ? 'Recorded. Continue or retune.' : 'Wash before advancing. Back clears the last two catches.';
+		refs.navigation.textContent = run.finished ? 'All eight catches recorded.' : washed ? 'Recorded. Continue or retune.' : 'Wash before advancing. Back reopens the previous catch and clears later records.';
 		refs.summary.hidden = !run.finished;
 		if (run.finished) {
 			refs.ending.textContent = run.total() >= 68 ? 'A river worth coming back to.' : 'There’s still gold in this river.';

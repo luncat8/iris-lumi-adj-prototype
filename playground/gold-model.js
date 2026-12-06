@@ -5,11 +5,15 @@ const goldRecoveryScale = 0.5;
 
 function goldRunModel(engine, seed = 20261205) {
 	const count = 8;
-	let session, station, frontier, finished;
+	let session, station, frontier, finished, undoType, undoValue;
+	const entryCatch = new Float64Array(2);
 	const records = new Float64Array(count);
 	const entry = new Int16Array(3);
 	function remember() {
 		for (let type = 0; type < 3; type++) entry[type] = control(type).value;
+		entryCatch[0] = measure(station, washMeasure).grams;
+		entryCatch[1] = station + 1 < count ? measure(station + 1, washMeasure).grams : 0;
+		undoType = -1;
 	}
 	function control(type) {
 		return session.controls[station * 3 + type];
@@ -30,13 +34,22 @@ function goldRunModel(engine, seed = 20261205) {
 		const item = control(type);
 		const next = Math.max(item.min, Math.min(item.max, Math.round(value)));
 		if (item.value === next) return;
+		undoType = type; undoValue = item.value;
 		item.value = next;
+		invalidate();
+		engine.evaluate(session);
+	}
+	function undo() {
+		if (finished || undoType < 0) return;
+		control(undoType).value = undoValue;
+		undoType = -1;
 		invalidate();
 		engine.evaluate(session);
 	}
 	function restore() {
 		if (finished) return;
 		for (let type = 0; type < 3; type++) control(type).value = entry[type];
+		undoType = -1;
 		invalidate();
 		engine.evaluate(session);
 	}
@@ -87,7 +100,8 @@ function goldRunModel(engine, seed = 20261205) {
 	return {
 		get session() { return session; }, get station() { return station; },
 		get seed() { return seed; }, get finished() { return finished; },
-		count, records, control, set, restore, measure, wash, advance, back, canBack, total, restart,
+		get canUndo() { return !finished && undoType >= 0; },
+		count, records, entryCatch, control, set, undo, restore, measure, wash, advance, back, canBack, total, restart,
 	};
 }
 

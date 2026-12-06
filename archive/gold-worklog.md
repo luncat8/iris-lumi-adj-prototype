@@ -26,3 +26,13 @@ evidence: feedback-only coordinate player over 10 seeds averages gate=27.8%, gat
 decisions: keep 1-b for six-sample station feedback; alternate 4–7 flow targets to bound slope and use 5–9 baffle targets to make incoming waves matter.
 visual: inspected 1440×900 and 390×900 screenshots; desktop controls/navigation fit by ~610 px, mobile page ~1030 px; no overflow.
 next: playtest whether water-flow direction and baffle tuning are understandable without viewing curves; refine hints rather than softening recovery until one-tool play succeeds.
+
+## Trial feedback
+plan: `plan-gold.md`
+changed: `gold-model.js` — arrival baselines and single-input undo, with record invalidation and station boundaries.
+changed: `index.html`, `gold-view.js`, `gold.css` — ideal/current profiles, arrival deltas, clearer tool effects and trial actions.
+changed: `test/gold.js`, `test/browser.js` — undo, baseline, profile and live forecast coverage.
+review: existing next forecast shows untuned downstream settings, not an optimum; label and profile make that distinction explicit.
+validation: `npm test` passed (414 sessions, 188 fits; gold balance and file/HTTP browser coverage).
+decisions: retain the strategy abstraction and existing local redo; the visible ideal is the model target, not a physical fluid measurement.
+next: playtest whether the profiles and arrival comparisons lead players to make useful upstream/downstream tradeoffs.
