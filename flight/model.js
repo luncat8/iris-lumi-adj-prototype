@@ -16,7 +16,7 @@ function flightMission(engine, seed = 81273) {
 	const count = 8, records = new Float64Array(count), arrival = new Float64Array(2);
 	const entry = new Int16Array(3), orig = new Int16Array(6), best = new Int16Array(6);
 	const scratch = {}, scratchPrev = {}, minigame = new Uint8Array(count);
-	let session, sector, frontier, finished, undoType, undoValue;
+	let session, sector, finished, undoType, undoValue;
 	function reading(index, out) {
 		const start = session.points[index], end = index + 1 < count ? session.points[index + 1] : session.N;
 		let square = 0, bias = 0;
@@ -40,7 +40,7 @@ function flightMission(engine, seed = 81273) {
 	function restart(nextSeed = seed) {
 		seed = nextSeed;
 		session = engine.create(seed, { points: count, stage: 3, task: 'curve', subpoints: false });
-		sector = 0; frontier = 0; finished = false; records.fill(-1); minigame.fill(0); remember();
+		sector = 0; finished = false; records.fill(-1); minigame.fill(0); remember();
 	}
 	function invalidate(low = sector) { records.fill(-1, low); finished = false; }
 	function set(type, value) {
@@ -66,13 +66,22 @@ function flightMission(engine, seed = 81273) {
 	function advance() {
 		if (finished || records[sector] < 0) return;
 		if (sector === count - 1) { finished = records.every(value => value >= 0); return; }
-		sector++; frontier = Math.max(frontier, sector); remember();
+		sector++; remember();
 	}
-	function canBack() { return sector > 0 && sector >= frontier; }
-	function back() {
-		if (!canBack()) return;
-		sector--; invalidate(); remember();
+	// chapter navigation: a forward jump seals every sector it crosses, a backward jump
+	// reopens the target and clears its record and everything after it, and opening the
+	// current point seals it — the final chapter has no next point to proceed to
+	function goto(target) {
+		if (!Number.isInteger(target) || target < 0 || target >= count) return;
+		if (target === sector) records[sector] = reading(sector, scratch).score;
+		else if (target > sector) {
+			for (let k = sector; k < target; k++) records[k] = reading(k, scratch).score;
+			sector = target; remember();
+		}
+		else { sector = target; invalidate(); remember(); }
+		if (sector === count - 1 && records.every(value => value >= 0)) finished = true;
 	}
+	function back() { goto(sector - 1); }
 	function total() { let sum = 0; for (const score of records) if (score >= 0) sum += score; return sum; }
 	// the assist raises the weaker sector first, so fixing the current one can never
 	// spend the previous sector's score and vice versa
@@ -154,7 +163,7 @@ function flightMission(engine, seed = 81273) {
 		degrade(from, minigame[sector]);
 	}
 	restart();
-	return { count, records, arrival, reading, control, available, assist, minigame, set, undo, reset, commit, advance, back, canBack, total, restart,
+	return { count, records, arrival, reading, control, available, assist, minigame, set, undo, reset, commit, advance, back, goto, total, restart,
 		get seed() { return seed; }, get session() { return session; }, get sector() { return sector; },
 		get finished() { return finished; }, get canUndo() { return !finished && undoType >= 0; } };
 }

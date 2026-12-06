@@ -10,7 +10,15 @@ const controls = document.querySelectorAll('[data-control]');
 const TOOL_NAMES = ['Position pulse', 'Drift trim', 'Oscillation damper', 'Minigame'];
 const sectors = [], here = {}, next = {};
 for (let k = 0; k < mission.count; k++) {
-	const node = document.createElement('li'); node.textContent = String(k + 1); refs.route.append(node); sectors.push(node);
+	const item = document.createElement('li');
+	const dot = document.createElement('button');
+	dot.type = 'button';
+	dot.className = 'dot';
+	dot.dataset.goto = String(k);
+	dot.textContent = String(k + 1);
+	item.append(dot);
+	refs.route.append(item);
+	sectors.push(dot);
 }
 function difference(value, baseline) {
 	const delta = value - baseline;
@@ -68,6 +76,11 @@ function drawTrajectory(hasNext) {
 	refs.ideal.setAttribute('d', ideal);
 	refs['graph-next'].textContent = hasNext ? 'NEXT SECTOR' : 'DOCKING';
 }
+function levelOf(score) {
+	if (score >= 85) return 'good';
+	if (score >= 60) return 'mid';
+	return 'poor';
+}
 function render() {
 	mission.reading(mission.sector, here);
 	const hasNext = mission.sector + 1 < mission.count;
@@ -77,6 +90,7 @@ function render() {
 	let lockedCount = 0;
 	for (const score of mission.records) if (score >= 0) lockedCount++;
 	refs.average.textContent = lockedCount ? `${(mission.total() / lockedCount).toFixed(1)} / 100` : '—';
+	refs.solved.textContent = `${lockedCount}/${mission.count} · ${Math.round(lockedCount / mission.count * 100)}%`;
 	refs.sector.textContent = `Sector ${mission.sector + 1} of ${mission.count}`;
 	refs.current.textContent = `${here.score.toFixed(1)} / 100`;
 	refs['pocket-current'].textContent = here.score.toFixed(1);
@@ -90,7 +104,7 @@ function render() {
 		: Math.abs(here.bias) > here.rms * .65 ? (pulse ? (here.bias > 0 ? 'Mostly above the safe path. Try a lower pulse.' : 'Mostly below the safe path. Try a higher pulse.') : 'Mostly off the safe path, but no pulse is offered here.')
 		: trim ? (damper ? 'Uneven trajectory. Try drift trim and the incoming-wave damper.' : 'Uneven trajectory. Try adjusting the drift trim.')
 		: pulse ? 'Uneven trajectory. Try adjusting the position pulse.' : 'Uneven trajectory. Nothing to adjust at this point.';
-	refs.advice.textContent = mission.finished ? 'Route complete. Fly again or revisit the final approach.' : here.score < 50 && mission.canBack() ? 'Large deviation? Tune here first, or revisit the previous sector to change what arrives.' : mission.sector === 0 ? 'The damper opens at sector 4, when oscillations arrive from upstream.' : 'Balance this sector against the forecast. The next sector can still be tuned later.';
+	refs.advice.textContent = mission.finished ? 'Route complete. Fly again or open an earlier point to revise the approach.' : here.score < 50 ? 'Large deviation? Tune here first, or open an earlier point to change what arrives.' : mission.sector === 0 ? 'The damper opens at sector 4, when oscillations arrive from upstream.' : 'Balance this sector against the forecast. The next sector can still be tuned later.';
 	for (let type = 0; type < 3; type++) {
 		const item = mission.control(type), live = mission.available(type);
 		controls[type].value = item.value;
@@ -104,26 +118,32 @@ function render() {
 	refs.minigame.value = mission.minigame[mission.sector];
 	refs['minigame-value'].textContent = `${mission.minigame[mission.sector]}%`;
 	const locked = mission.records[mission.sector] >= 0;
-	actions.commit.disabled = mission.finished || locked;
-	actions.advance.disabled = mission.finished || !locked;
-	actions.back.disabled = !mission.canBack();
+	refs['lock-note'].textContent = locked ? `${mission.records[mission.sector].toFixed(1)} alignment recorded. Edits reopen this sector and the ones after.` : 'Tune freely. This alignment records when you move on.';
 	actions.undo.disabled = !mission.canUndo;
 	actions.reset.disabled = mission.finished;
-	actions.advance.textContent = mission.sector === mission.count - 1 ? 'Complete approach →' : 'Continue →';
-	refs['commit-note'].textContent = locked ? `${mission.records[mission.sector].toFixed(1)} alignment recorded. Edits reopen this sector.` : 'Trials are free. Lock to record your alignment.';
-	refs.navigation.textContent = mission.finished ? 'All sectors recorded.' : locked ? 'Sector locked. Continue or adjust.' : 'Lock this sector before continuing.';
 	refs.summary.hidden = !mission.finished;
 	if (mission.finished) {
 		const score = mission.total() / mission.count;
 		refs.ending.textContent = score >= 85 ? 'Delivery on target.' : 'The capsule reached the station off course.';
-		refs['ending-detail'].textContent = `Mission alignment: ${score.toFixed(1)} / 100. ${score >= 85 ? 'The medicine arrived safely within the target corridor.' : 'The goal is 85. Retry this route or revisit the previous sector to improve the final approach.'}`;
+		refs['ending-detail'].textContent = `Mission alignment: ${score.toFixed(1)} / 100. ${score >= 85 ? 'The medicine arrived safely within the target corridor.' : 'The goal is 85. Retry this route or open an earlier point to improve the final approach.'}`;
 	}
 	for (let k = 0; k < sectors.length; k++) {
-		sectors[k].className = k === mission.sector ? 'current' : mission.records[k] >= 0 ? 'locked' : '';
-		sectors[k].setAttribute('aria-label', `Sector ${k + 1}: ${mission.records[k] >= 0 ? `${mission.records[k].toFixed(1)} alignment recorded` : 'not locked'}`);
+		const score = mission.records[k];
+		const classes = ['dot'];
+		if (k === mission.sector) classes.push('current');
+		if (score >= 0) classes.push(levelOf(score));
+		sectors[k].className = classes.join(' ');
+		sectors[k].setAttribute('aria-label', `Sector ${k + 1}: ${score >= 0 ? `${score.toFixed(1)} alignment recorded` : 'not recorded'}`);
 		if (k === mission.sector) sectors[k].setAttribute('aria-current', 'step'); else sectors[k].removeAttribute('aria-current');
 	}
 }
+refs.route.addEventListener('click', event => {
+	const dot = event.target.closest('button.dot');
+	if (!dot) return;
+	mission.goto(Number(dot.dataset.goto));
+	render();
+	if (mission.finished) refs.summary.focus();
+});
 for (const input of controls) input.addEventListener('input', () => { mission.set(Number(input.dataset.control), Number(input.value)); render(); });
 refs.minigame.addEventListener('input', () => { refs['minigame-value'].textContent = `${refs.minigame.value}%`; });
 refs.minigame.addEventListener('change', () => { mission.assist(Number(refs.minigame.value)); render(); });

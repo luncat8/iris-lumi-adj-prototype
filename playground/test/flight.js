@@ -30,7 +30,8 @@ run.set(0, 9); assert.deepEqual(Array.from(run.session.result.slice(0, 6)), past
 run.commit(); run.back(); assert.equal(run.sector, 0); assert.equal(run.total(), 0);
 run.back(); assert.equal(run.sector, 0);
 run.commit(); run.advance(); run.commit(); run.advance(); run.back(); run.back();
-assert.equal(run.sector, 1, 'Only one sector behind the frontier may be revisited');
+assert.equal(run.sector, 0, 'Any earlier sector may be reopened');
+assert.equal(run.total(), 0, 'Reopening clears the record and everything after it');
 run.restart(); assert.deepEqual(Array.from(run.session.result), initial);
 for (let k = 0; k < run.count; k++) {
 	for (let type = 0; type < 3; type++) run.set(type, run.control(type).solution);
@@ -43,6 +44,34 @@ run.assist(100);
 assert.deepEqual(Array.from(run.session.result), settled, 'Assist stands down after completion');
 run.back(); assert.equal(run.finished, false); assert.equal(run.sector, 6);
 assert.equal(run.records[6], -1); assert.equal(run.records[7], -1);
+
+// chapter navigation: forward jumps record every sector crossed, backward jumps reopen
+run.restart();
+run.goto(3);
+assert.equal(run.sector, 3);
+assert.ok(run.records[0] >= 0 && run.records[1] >= 0 && run.records[2] >= 0, 'A forward jump records every sector it crosses');
+assert.equal(run.records[3], -1, 'The destination sector stays open');
+const jumped = run.total();
+run.restart();
+for (let k = 0; k < 3; k++) { run.commit(); run.advance(); }
+assert.equal(run.sector, 3);
+assert.equal(run.total(), jumped, 'A jump records the same scores as moving one sector at a time');
+run.goto(1);
+assert.equal(run.sector, 1);
+assert.ok(run.records[0] >= 0, 'Sectors before the reopened one stay locked');
+assert.equal(run.records[1], -1, 'Opening an earlier sector reopens it');
+assert.equal(run.records[3], -1, 'Its later records clear with it');
+run.goto(run.sector);
+assert.equal(run.sector, 1);
+assert.ok(run.records[1] >= 0, 'Opening the current sector seals it');
+run.goto(run.count - 1);
+assert.equal(run.sector, run.count - 1);
+assert.equal(run.records[run.count - 1], -1, 'The final sector stays open for tuning');
+run.goto(run.sector);
+assert.equal(run.finished, true, 'Sealing the final sector completes the mission');
+run.goto(0);
+assert.equal(run.finished, false, 'Opening an earlier point after completion reopens the approach');
+assert.equal(run.records[0], -1);
 
 // availability: progressive unlock windows, seeded rolls and locked edits
 run.restart();
@@ -113,6 +142,27 @@ skipped.commit(); const kept = skipped.records[6];
 skipped.assist(0);
 assert.equal(skipped.records[6], kept, 'A skipped minigame changes nothing');
 assert.ok(skipped.reading(6, reading).score >= skipped.arrival[0] - 1e-9);
+
+// a forward jump records only the sectors it crosses: a sector the assist reopened
+// earlier stays open and must be re-recorded before the mission completes
+const reopened = vm.runInContext('flightMission(flightScenario())', context);
+for (let k = 0; k < 4; k++) {
+	for (let type = 0; type < 3; type++) if (reopened.available(type)) reopened.set(type, reopened.control(type).solution);
+	reopened.commit(); reopened.advance();
+}
+reopened.commit(); reopened.advance();
+reopened.commit(); reopened.advance();
+reopened.commit();
+reopened.assist(100);
+assert.equal(reopened.records[5], -1, 'The pair assist reopens the previous sector');
+reopened.goto(7);
+assert.equal(reopened.sector, 7);
+assert.equal(reopened.records[5], -1, 'A forward jump does not re-record an earlier reopened sector');
+assert.equal(reopened.finished, false, 'The mission stays open until the reopened sector is re-recorded');
+reopened.goto(5);
+reopened.goto(7);
+reopened.goto(7);
+assert.equal(reopened.finished, true, 'Re-recording the reopened sector and sealing the final one completes the mission');
 
 // helper access: full tiers fly offline tools, degraded tiers never touch them.
 // A bad trim locked at point 6 sends a slope and wave mess into point 8, whose pulse
