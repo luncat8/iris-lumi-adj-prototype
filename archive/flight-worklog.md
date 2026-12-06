@@ -50,3 +50,14 @@ next: playtest whether pilots understand the drift/damping distinction and use t
 - validation: touched JS passes `node --check`; focused flight tests and `npm test` pass; 414 contract sessions, 188 fits, flight balance 97.0, browser page_errors=0 external_requests=0.
 - decision: only navigation semantics change; causal score invalidation remains necessary when player or assist settings actually change.
 - next: implement the preset catalogue and shared example factory with deterministic capability/witness tests before adding Play UI.
+
+## flight.6 — live point states and percentages
+- review: flight.5 kept records on visits, but every edit/assist still cleared downstream records, so route colors vanished while tuning; the record model was the cause, not the view.
+- changed: `flight/model.js` — fix; `records` split into `sealed` flags and live `scores` refreshed after every edit, undo, reset and assist; `invalidate` removed; `total()` sums live scores of sealed sectors.
+- changed: `flight/view.js`, `flight/index.html`, `flight/flight.css` — feature; every point colored by live level with a percentage under the circle, sealed = filled, unsealed = ring; meta shows SEALED, SEALED AVG and SOLVED ≥85; help/instruction copy updated.
+- changed: `playground/test/flight.js`, `browser.js` — validation; live scores, edits/assists never unseal, re-completion after an edit; browser checks 8 levels + percents at boot and an edit repainting without unsealing.
+- changed: `plan-flight.md`, `findings-pitfalls-skills.md` — docs; live-state route rule replaces the invalidation rule.
+- validation: `node playground/test/flight.js` pass, balance 97.0 unchanged; `node playground/test/browser.js` page_errors=0 external_requests=0.
+- decision: with live scores, records lose their reason to exist; an edited route completes by re-sealing only the final point, and its score equals what re-walking would record.
+- decision: SOLVED counts points currently ≥85 (solution progress), SEALED counts flown points — the old SOLVED was a sealed count under a misleading name.
+- next: playtest whether red rings on unflown points at start read as a to-do list rather than failure.
