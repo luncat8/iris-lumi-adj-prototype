@@ -120,3 +120,6 @@ use points line as buttons (act like chapters in book): click next point proceed
 and think where put numeric % of solved.
 do not clear its record and everything after it.
 make plan to access and play examples from Curve laboratory - as a scenario or preset
+
+test engines for possible to correct result: in flight example i encounter that if loss is not near 0 then it hard to fix and finally result will be bad. but idea of 3-rd adj dumping or smooth is to be able more or less correct results.
+in other side game should not be so easy and should not allow to fix all loss to 0 with just 1 step from any cases
