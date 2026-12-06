@@ -7,6 +7,7 @@ for (const node of document.querySelectorAll('[data-ref]')) refs[node.dataset.re
 const actions = {};
 for (const node of document.querySelectorAll('[data-action]')) actions[node.dataset.action] = node;
 const controls = document.querySelectorAll('[data-control]');
+const TOOL_NAMES = ['Position pulse', 'Drift trim', 'Oscillation damper', 'Minigame'];
 const sectors = [], here = {}, next = {};
 for (let k = 0; k < mission.count; k++) {
 	const node = document.createElement('li'); node.textContent = String(k + 1); refs.route.append(node); sectors.push(node);
@@ -84,14 +85,24 @@ function render() {
 	refs.next.textContent = hasNext ? `${next.score.toFixed(1)} / 100` : 'Docking';
 	refs['next-change'].textContent = hasNext ? difference(next.score, mission.arrival[1]) : 'No further sector';
 	refs['forecast-note'].textContent = hasNext ? 'Forecast uses the next sector’s current settings, not an optimized solution.' : 'This is the final sector of the approach.';
-	refs.diagnosis.textContent = here.score >= 85 ? 'Trajectory is close to the safe path.' : Math.abs(here.bias) > here.rms * .65 ? (here.bias > 0 ? 'Mostly above the safe path. Try a lower pulse.' : 'Mostly below the safe path. Try a higher pulse.') : mission.sector ? 'Uneven trajectory. Try drift trim and the incoming-wave damper.' : 'Uneven trajectory. Try adjusting the drift trim.';
-	refs.advice.textContent = mission.finished ? 'Route complete. Fly again or revisit the final approach.' : here.score < 50 && mission.canBack() ? 'Large deviation? Tune here first, or revisit the previous sector to change what arrives.' : mission.sector === 0 ? 'The damper becomes useful in sector 2, when oscillations arrive from upstream.' : 'Balance this sector against the forecast. The next sector can still be tuned later.';
+	const pulse = mission.available(0), trim = mission.available(1), damper = mission.available(2);
+	refs.diagnosis.textContent = here.score >= 85 ? 'Trajectory is close to the safe path.'
+		: Math.abs(here.bias) > here.rms * .65 ? (pulse ? (here.bias > 0 ? 'Mostly above the safe path. Try a lower pulse.' : 'Mostly below the safe path. Try a higher pulse.') : 'Mostly off the safe path, but no pulse is offered here.')
+		: trim ? (damper ? 'Uneven trajectory. Try drift trim and the incoming-wave damper.' : 'Uneven trajectory. Try adjusting the drift trim.')
+		: pulse ? 'Uneven trajectory. Try adjusting the position pulse.' : 'Uneven trajectory. Nothing to adjust at this point.';
+	refs.advice.textContent = mission.finished ? 'Route complete. Fly again or revisit the final approach.' : here.score < 50 && mission.canBack() ? 'Large deviation? Tune here first, or revisit the previous sector to change what arrives.' : mission.sector === 0 ? 'The damper opens at sector 4, when oscillations arrive from upstream.' : 'Balance this sector against the forecast. The next sector can still be tuned later.';
 	for (let type = 0; type < 3; type++) {
-		const item = mission.control(type);
+		const item = mission.control(type), live = mission.available(type);
 		controls[type].value = item.value;
-		controls[type].disabled = mission.finished || (type === 2 && mission.sector === 0);
-		refs[`value-${type}`].textContent = type === 2 ? `${item.value} / 9` : `${item.value > 0 ? '+' : ''}${item.value}`;
+		controls[type].disabled = mission.finished || !live;
+		refs[`value-${type}`].textContent = !live ? 'Locked' : type === 2 ? `${item.value} / 9` : `${item.value > 0 ? '+' : ''}${item.value}`;
 	}
+	const offline = [];
+	for (let kind = 0; kind < 4; kind++) if (!mission.available(kind)) offline.push(TOOL_NAMES[kind]);
+	refs.availability.textContent = offline.length ? `Offline here: ${offline.join(', ')}.` : 'All tools online at this point.';
+	refs['minigame-block'].hidden = !mission.available(3);
+	refs.minigame.value = mission.minigame[mission.sector];
+	refs['minigame-value'].textContent = `${mission.minigame[mission.sector]}%`;
 	const locked = mission.records[mission.sector] >= 0;
 	actions.commit.disabled = mission.finished || locked;
 	actions.advance.disabled = mission.finished || !locked;
@@ -114,6 +125,8 @@ function render() {
 	}
 }
 for (const input of controls) input.addEventListener('input', () => { mission.set(Number(input.dataset.control), Number(input.value)); render(); });
+refs.minigame.addEventListener('input', () => { refs['minigame-value'].textContent = `${refs.minigame.value}%`; });
+refs.minigame.addEventListener('change', () => { mission.assist(Number(refs.minigame.value)); render(); });
 for (const name in actions) actions[name].addEventListener('click', () => {
 	if (name === 'new') { const seed = new Uint32Array(1); crypto.getRandomValues(seed); mission.restart(seed[0]); }
 	else mission[name]();

@@ -1,5 +1,5 @@
-// owns: courier approach scoring, causality and checkpoint regression tests
-// edit for: trajectory forecasts, seeded targets and record lifecycle
+// owns: courier approach scoring, causality, availability and assist regression tests
+// edit for: trajectory forecasts, seeded targets, assist tiers and record lifecycle
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -17,7 +17,7 @@ const initial = Array.from(run.session.result);
 const next = score(1);
 assert.equal(run.sector, 0);
 run.advance(); assert.equal(run.sector, 0);
-run.set(1, 8);
+run.set(0, 8);
 assert.notEqual(score(1), next, 'Forecast reacts to the current sector');
 assert.equal(run.session.controls[4].value, 0, 'Forecast does not optimize the next sector');
 assert.equal(run.arrival[1], next);
@@ -38,9 +38,83 @@ for (let k = 0; k < run.count; k++) {
 	run.commit(); run.advance();
 }
 assert.equal(run.finished, true); assert.ok(Math.abs(run.total() - 800) < 1e-8);
+const settled = Array.from(run.session.result);
+run.assist(100);
+assert.deepEqual(Array.from(run.session.result), settled, 'Assist stands down after completion');
 run.back(); assert.equal(run.finished, false); assert.equal(run.sector, 6);
 assert.equal(run.records[6], -1); assert.equal(run.records[7], -1);
-console.log('Courier mission: scoring, forecast, redo and completion passed.');
+
+// availability: progressive unlock windows, seeded rolls and locked edits
+run.restart();
+assert.equal(run.available(0), true, 'The pulse is offered at point 1');
+assert.equal(run.available(1), false, 'Trim is closed at point 1');
+assert.equal(run.available(2), false, 'Damper is closed at point 1');
+assert.equal(run.available(3), false, 'This route opens no minigame at point 1');
+run.set(1, 5); assert.equal(run.control(1).value, 0, 'Locked tools reject edits');
+const matrix = Array.from(run.session.availability);
+run.restart();
+assert.deepEqual(Array.from(run.session.availability), matrix, 'Availability rolls from the route seed');
+run.commit(); run.advance();
+assert.equal(run.available(1), false, 'Trim stays closed at point 2 on this route');
+assert.equal(run.available(2), false, 'Damper stays closed at point 2');
+run.commit(); run.advance();
+assert.equal(run.available(2), false, 'Damper stays closed at point 3');
+
+// minigame assist: availability gate, then the 90% and 100% tiers at point 2
+run.restart();
+const idle = Array.from(run.session.result);
+run.assist(90);
+assert.deepEqual(Array.from(run.session.result), idle, 'Without the minigame the assist never runs');
+assert.equal(run.minigame[0], 0, 'A blocked assist records no result');
+run.commit(); run.advance();
+assert.equal(run.available(3), true, 'Point 2 opens the minigame');
+run.commit();
+const arrival = run.arrival[0];
+run.assist(90);
+assert.ok(score(1) > arrival, '90% improves the current sector');
+assert.ok(run.records[0] >= 0, '90% leaves the previous record alone');
+assert.equal(run.records[1], -1, 'Assist reopens the sector it edited');
+run.assist(100);
+assert.ok(score(0) > 99 && score(1) > 99, '100% solves previous and current together');
+assert.ok(run.records[0] < 0, '100% reopens the previous record it changed');
+
+// degraded tiers at point 7: scope, precision scaling and the arrival floor
+function solvedPoint5() {
+	const trial = vm.runInContext('flightMission(flightScenario())', context);
+	for (let k = 0; k < 6; k++) {
+		for (let type = 0; type < 3; type++) if (trial.available(type)) trial.set(type, trial.control(type).solution);
+		trial.commit(); trial.advance();
+	}
+	return trial;
+}
+const partial = solvedPoint5(), fuller = solvedPoint5();
+assert.equal(partial.sector, 6);
+assert.equal(partial.available(3), true, 'Point 7 opens the minigame');
+assert.equal(partial.available(1), false, 'This route keeps trim offline at point 7');
+assert.equal(partial.available(2), true, 'This route keeps the damper online at point 7');
+const start = partial.arrival[0];
+partial.commit(); fuller.commit();
+partial.assist(40);
+fuller.assist(80);
+assert.ok(fuller.reading(6, reading).score >= partial.reading(6, reading).score - 1e-9, 'A better minigame result never helps less');
+assert.ok(fuller.reading(6, reading).score >= start - 1e-9, 'Degraded assist never scores below where it started');
+assert.ok(fuller.reading(6, reading).score >= fuller.arrival[0] - 1e-9, 'Degraded assist never lands below arrival');
+assert.equal(fuller.control(0).value, 0, 'Degraded assist leaves the pulse alone');
+assert.equal(fuller.records[6], -1, 'Assist reopens the record it edited');
+assert.equal(partial.minigame[6], 40, 'Slider result is stored per point');
+assert.equal(fuller.minigame[6], 80);
+const sunk = solvedPoint5();
+sunk.commit(); sunk.set(0, 9);
+assert.ok(sunk.reading(6, reading).score < sunk.arrival[0], 'A bad pulse drops the sector below arrival');
+sunk.assist(50);
+assert.ok(sunk.reading(6, reading).score >= sunk.arrival[0] - 1e-9, 'Degraded assist restores at least the arrival score');
+const skipped = solvedPoint5();
+skipped.commit(); const kept = skipped.records[6];
+skipped.assist(0);
+assert.equal(skipped.records[6], kept, 'A skipped minigame changes nothing');
+assert.ok(skipped.reading(6, reading).score >= skipped.arrival[0] - 1e-9);
+
+console.log('Courier mission: scoring, availability, assist tiers, redo and completion passed.');
 
 let average = 0;
 for (let seed = 1; seed <= 10; seed++) {
@@ -61,4 +135,4 @@ for (let seed = 1; seed <= 10; seed++) {
 	average += trial.total() / trial.count / 10;
 }
 assert.ok(average > 85, `Feedback-only player average ${average} should reach the mission goal`);
-console.log(`Courier balance: feedback-only player averaged ${average.toFixed(1)} over 10 routes.`);
+console.log(`Courier balance: feedback-only coordinate player averaged ${average.toFixed(1)} over 10 routes.`);

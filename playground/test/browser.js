@@ -60,17 +60,27 @@ async function run() {
 		assert.match(await flightRef('sector').textContent(), /Sector 1/);
 		assert.equal(await flightAction('advance').isDisabled(), true);
 		assert.equal(await page.locator('[data-control="2"]').isDisabled(), true);
+		assert.equal(await flightRef('minigame-block').isHidden(), true, 'No minigame at point 1 on this route');
+		assert.match(await flightRef('availability').textContent(), /Offline here/);
 		const flightForecast = await flightRef('next').textContent();
-		await page.locator('[data-control="1"]').fill('8');
+		await page.locator('[data-control="0"]').fill('8');
 		assert.notEqual(await flightRef('next').textContent(), flightForecast);
 		await flightAction('undo').click();
 		assert.equal(await flightRef('next').textContent(), flightForecast);
 		await flightAction('commit').click(); await flightAction('advance').click();
 		assert.match(await flightRef('sector').textContent(), /Sector 2/);
-		assert.equal(await page.locator('[data-control="2"]').isDisabled(), false);
+		assert.equal(await page.locator('[data-control="2"]').isDisabled(), true, 'Damper stays closed until sector 4');
+		assert.equal(await flightRef('minigame-block').isVisible(), true, 'Point 2 opens the minigame');
+		const flightAssistStart = await flightRef('current').textContent();
+		await flightRef('minigame').evaluate(slider => { slider.value = '90'; slider.dispatchEvent(new Event('change', { bubbles: true })); });
+		assert.notEqual(await flightRef('current').textContent(), flightAssistStart, 'Releasing the minigame runs the assist');
+		assert.match(await flightRef('minigame-value').textContent(), /90%/);
 		await flightAction('back').click();
 		assert.match(await flightRef('sector').textContent(), /Sector 1/);
-		for (let k = 0; k < 8; k++) { await flightAction('commit').click(); await flightAction('advance').click(); }
+		for (let k = 0; k < 8; k++) {
+			await flightAction('commit').click(); await flightAction('advance').click();
+			if (k === 2) assert.equal(await page.locator('[data-control="2"]').isDisabled(), false, 'Damper opens at sector 4');
+		}
 		assert.equal(await flightRef('summary').isVisible(), true);
 		await flightAction('back').click(); assert.equal(await flightRef('summary').isHidden(), true);
 		await page.setViewportSize({ width: 390, height: 900 });
