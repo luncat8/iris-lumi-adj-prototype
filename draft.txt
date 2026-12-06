@@ -107,3 +107,11 @@ Possible workaround: make it impossible to solve the current point with 0 loss i
 - we can make it a precision challenge: 1st Y is too rough, and high-level x points need finer Y adjustment, which only 2nd or 3rd adj provide
 - some more complicated concept with multiple lines or N-dimension or colors
 
+flight/index.html
+add minigame emulator: simple slider -user set % of what he solve minigame. 100% return result -> run auto-helper for solve current and previous point. 90% - current. 80% and less - autohelper limited to just 2nd and 3rd and and precision degrade (but not cause result worse then initial). you can just find max possible improvement (or big if max is slow to search) and scale it from 0...100% so solving minigame help user adjust.
+
+not it all point available each of adjustments. typically :
+1st 90% always.
+2nd 70% after 2nd point
+3rd 60% after 4th point
+minigame 30%
