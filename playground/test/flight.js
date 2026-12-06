@@ -1,5 +1,5 @@
 // owns: courier approach scoring, causality, availability and assist regression tests
-// edit for: trajectory forecasts, seeded targets, assist tiers and record lifecycle
+// edit for: trajectory forecasts, seeded targets, assist tiers and seal lifecycle
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -32,7 +32,7 @@ run.back(); assert.equal(run.sector, 0); assert.equal(run.total(), recorded);
 run.back(); assert.equal(run.sector, 0);
 run.commit(); run.advance(); run.commit(); run.advance(); run.back(); run.back();
 assert.equal(run.sector, 0, 'Any earlier sector may be reopened');
-assert.equal(run.total(), recorded, 'Visiting earlier chapters preserves all records');
+assert.equal(run.total(), recorded, 'Visiting earlier chapters preserves all seals and scores');
 run.restart(); assert.deepEqual(Array.from(run.session.result), initial);
 for (let k = 0; k < run.count; k++) {
 	for (let type = 0; type < 3; type++) run.set(type, run.control(type).solution);
@@ -40,43 +40,48 @@ for (let k = 0; k < run.count; k++) {
 	run.commit(); run.advance();
 }
 assert.equal(run.finished, true); assert.ok(Math.abs(run.total() - 800) < 1e-8);
+for (let k = 0; k < run.count; k++) assert.equal(run.scores[k], score(k), 'Every sector score is live');
 const settled = Array.from(run.session.result);
 run.assist(100);
 assert.deepEqual(Array.from(run.session.result), settled, 'Assist stands down after completion');
 run.back(); assert.equal(run.finished, false); assert.equal(run.sector, 6);
-assert.ok(run.records[6] >= 0 && run.records[7] >= 0, 'Visiting a completed route preserves its scores');
+assert.ok(run.sealed[6] && run.sealed[7], 'Visiting a completed route preserves its seals');
 
 // chapter navigation: forward jumps record every sector crossed, backward jumps reopen
 run.restart();
 run.goto(3);
 assert.equal(run.sector, 3);
-assert.ok(run.records[0] >= 0 && run.records[1] >= 0 && run.records[2] >= 0, 'A forward jump records every sector it crosses');
-assert.equal(run.records[3], -1, 'The destination sector stays open');
+assert.deepEqual(Array.from(run.sealed.slice(0, 4)), [1, 1, 1, 0], 'A forward jump seals every sector it crosses and leaves the destination open');
 const jumped = run.total();
 run.restart();
 for (let k = 0; k < 3; k++) { run.commit(); run.advance(); }
 assert.equal(run.sector, 3);
-assert.equal(run.total(), jumped, 'A jump records the same scores as moving one sector at a time');
-const beforeVisit = Array.from(run.records);
+assert.equal(run.total(), jumped, 'A jump seals the same scores as moving one sector at a time');
+const beforeVisit = Array.from(run.sealed);
 const valuesBeforeVisit = run.session.controls.map(item => item.value);
 run.goto(1);
 assert.equal(run.sector, 1);
-assert.ok(run.records[0] >= 0, 'Sectors before the reopened one stay locked');
-assert.deepEqual(Array.from(run.records), beforeVisit, 'Backward navigation preserves every record');
+assert.deepEqual(Array.from(run.sealed), beforeVisit, 'Backward navigation preserves every seal');
 assert.deepEqual(run.session.controls.map(item => item.value), valuesBeforeVisit, 'Navigation preserves settings');
 run.goto(run.sector);
 assert.equal(run.sector, 1);
-assert.ok(run.records[1] >= 0, 'Opening the current sector seals it');
+assert.equal(run.sealed[1], 1, 'Opening the current sector seals it');
 run.goto(run.count - 1);
 assert.equal(run.sector, run.count - 1);
-assert.equal(run.records[run.count - 1], -1, 'The final sector stays open for tuning');
+assert.equal(run.sealed[run.count - 1], 0, 'The final sector stays open for tuning');
 run.goto(run.sector);
 assert.equal(run.finished, true, 'Sealing the final sector completes the mission');
 run.goto(0);
 assert.equal(run.finished, false, 'Opening an earlier point after completion reopens the approach');
-assert.ok(run.records.every(value => value >= 0), 'Completed records survive navigation');
+assert.ok(run.sealed.every(flag => flag), 'Completed seals survive navigation');
+const beforeEdit = Array.from(run.scores);
 run.set(0, run.control(0).value === 9 ? 8 : 9);
-assert.ok(run.records.every(value => value === -1), 'An actual edit still invalidates affected records');
+assert.ok(run.sealed.every(flag => flag), 'An edit never clears seals');
+assert.notDeepEqual(Array.from(run.scores), beforeEdit, 'An upstream edit repaints downstream scores');
+for (let k = 0; k < run.count; k++) assert.equal(run.scores[k], score(k), 'Scores follow the edit live');
+assert.equal(run.total(), Array.from(run.scores).reduce((sum, value) => sum + value, 0), 'The mission total uses live scores');
+run.goto(run.count - 1); run.goto(run.count - 1);
+assert.equal(run.finished, true, 'An edited route completes again without re-sealing every sector');
 
 // availability: progressive unlock windows, seeded rolls and locked edits
 run.restart();
@@ -106,11 +111,11 @@ run.commit();
 const arrival = run.arrival[0];
 run.assist(90);
 assert.ok(score(1) > arrival, '90% improves the current sector');
-assert.ok(run.records[0] >= 0, '90% leaves the previous record alone');
-assert.equal(run.records[1], -1, 'Assist reopens the sector it edited');
+assert.equal(run.scores[1], score(1), 'Assist refreshes live scores');
+assert.equal(run.sealed[1], 1, 'Assist keeps the seal of the sector it edited');
 run.assist(100);
 assert.ok(score(0) > 99 && score(1) > 99, '100% solves previous and current together');
-assert.ok(run.records[0] < 0, '100% reopens the previous record it changed');
+assert.ok(run.scores[0] > 99 && run.sealed[0], '100% repaints the previous sector without unsealing it');
 
 // degraded tiers at point 7: scope, precision scaling and the arrival floor
 function solvedPoint5() {
@@ -134,7 +139,6 @@ assert.ok(fuller.reading(6, reading).score >= partial.reading(6, reading).score 
 assert.ok(fuller.reading(6, reading).score >= start - 1e-9, 'Degraded assist never scores below where it started');
 assert.ok(fuller.reading(6, reading).score >= fuller.arrival[0] - 1e-9, 'Degraded assist never lands below arrival');
 assert.equal(fuller.control(0).value, 0, 'Degraded assist leaves the pulse alone');
-assert.equal(fuller.records[6], -1, 'Assist reopens the record it edited');
 assert.equal(partial.minigame[6], 40, 'Slider result is stored per point');
 assert.equal(fuller.minigame[6], 80);
 const sunk = solvedPoint5();
@@ -143,31 +147,10 @@ assert.ok(sunk.reading(6, reading).score < sunk.arrival[0], 'A bad pulse drops t
 sunk.assist(50);
 assert.ok(sunk.reading(6, reading).score >= sunk.arrival[0] - 1e-9, 'Degraded assist restores at least the arrival score');
 const skipped = solvedPoint5();
-skipped.commit(); const kept = skipped.records[6];
+skipped.commit(); const kept = skipped.scores[6];
 skipped.assist(0);
-assert.equal(skipped.records[6], kept, 'A skipped minigame changes nothing');
+assert.equal(skipped.scores[6], kept, 'A skipped minigame changes nothing');
 assert.ok(skipped.reading(6, reading).score >= skipped.arrival[0] - 1e-9);
-
-// a forward jump records only the sectors it crosses: a sector the assist reopened
-// earlier stays open and must be re-recorded before the mission completes
-const reopened = vm.runInContext('flightMission(flightScenario())', context);
-for (let k = 0; k < 4; k++) {
-	for (let type = 0; type < 3; type++) if (reopened.available(type)) reopened.set(type, reopened.control(type).solution);
-	reopened.commit(); reopened.advance();
-}
-reopened.commit(); reopened.advance();
-reopened.commit(); reopened.advance();
-reopened.commit();
-reopened.assist(100);
-assert.equal(reopened.records[5], -1, 'The pair assist reopens the previous sector');
-reopened.goto(7);
-assert.equal(reopened.sector, 7);
-assert.equal(reopened.records[5], -1, 'A forward jump does not re-record an earlier reopened sector');
-assert.equal(reopened.finished, false, 'The mission stays open until the reopened sector is re-recorded');
-reopened.goto(5);
-reopened.goto(7);
-reopened.goto(7);
-assert.equal(reopened.finished, true, 'Re-recording the reopened sector and sealing the final one completes the mission');
 
 // helper access: full tiers fly offline tools, degraded tiers never touch them.
 // A bad trim locked at point 6 sends a slope and wave mess into point 8, whose pulse
@@ -192,8 +175,7 @@ helped.assist(90);
 assert.ok(helped.reading(7, reading).score > drifted, 'A full tier improves the sector it assists');
 assert.notEqual(helped.control(0).value, 0, 'The full tier flies the offline pulse');
 assert.notEqual(helped.control(2).value, 0, 'The full tier flies the offline damper');
-assert.ok(helped.records[6] >= 0, 'The 90% tier leaves the previous record alone');
-assert.equal(helped.records[7], -1, 'The assist reopens the sector it edited');
+assert.ok(helped.sealed[6], 'The 90% tier keeps the previous seal');
 helped.set(0, 3);
 assert.notEqual(helped.control(0).value, 3, 'Offline sliders still reject pilot edits');
 helped.set(1, helped.control(1).min);

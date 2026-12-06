@@ -13,7 +13,7 @@ function flightAvailability(seed, count) {
 }
 
 function flightMission(engine, seed = 81273) {
-	const count = 8, records = new Float64Array(count), arrival = new Float64Array(2);
+	const count = 8, scores = new Float64Array(count), sealed = new Uint8Array(count), arrival = new Float64Array(2);
 	const entry = new Int16Array(3), orig = new Int16Array(6), best = new Int16Array(6);
 	const scratch = {}, scratchPrev = {}, minigame = new Uint8Array(count);
 	let session, sector, finished, undoType, undoValue;
@@ -29,20 +29,25 @@ function flightMission(engine, seed = 81273) {
 		out.score = 100 / (1 + (out.rms / .5) ** 2);
 		return out;
 	}
+	// every sector's score stays live: an upstream edit repaints downstream points
+	// instead of erasing them, so the route always shows the whole solution state
+	function evaluate() {
+		engine.evaluate(session);
+		for (let k = 0; k < count; k++) scores[k] = reading(k, scratch).score;
+	}
 	function control(type) { return session.controls[sector * 3 + type]; }
 	function available(kind) { return !!session.availability[sector * 4 + kind]; }
 	function remember() {
 		for (let type = 0; type < 3; type++) entry[type] = control(type).value;
-		arrival[0] = reading(sector, scratch).score;
-		arrival[1] = sector + 1 < count ? reading(sector + 1, scratch).score : 0;
+		arrival[0] = scores[sector];
+		arrival[1] = sector + 1 < count ? scores[sector + 1] : 0;
 		undoType = -1;
 	}
 	function restart(nextSeed = seed) {
 		seed = nextSeed;
 		session = engine.create(seed, { points: count, stage: 3, task: 'curve', subpoints: false });
-		sector = 0; finished = false; records.fill(-1); minigame.fill(0); remember();
+		sector = 0; finished = false; sealed.fill(0); minigame.fill(0); evaluate(); remember();
 	}
-	function invalidate(low = sector) { records.fill(-1, low); finished = false; }
 	function set(type, value) {
 		if (finished || !Number.isInteger(type) || type < 0 || type > 2 || !Number.isFinite(value)) return;
 		const item = control(type);
@@ -50,38 +55,35 @@ function flightMission(engine, seed = 81273) {
 		const next = Math.max(item.min, Math.min(item.max, Math.round(value)));
 		if (item.value === next) return;
 		undoType = type; undoValue = item.value; item.value = next;
-		invalidate(); engine.evaluate(session);
+		evaluate();
 	}
 	function undo() {
 		if (finished || undoType < 0) return;
 		control(undoType).value = undoValue; undoType = -1;
-		invalidate(); engine.evaluate(session);
+		evaluate();
 	}
 	function reset() {
 		if (finished) return;
 		for (let type = 0; type < 3; type++) control(type).value = entry[type];
-		undoType = -1; invalidate(); engine.evaluate(session);
+		undoType = -1; evaluate();
 	}
-	function commit() { if (!finished) records[sector] = reading(sector, scratch).score; }
+	function allSealed() { return sealed.every(flag => flag); }
+	function commit() { if (!finished) sealed[sector] = 1; }
 	function advance() {
-		if (finished || records[sector] < 0) return;
-		if (sector === count - 1) { finished = records.every(value => value >= 0); return; }
+		if (finished || !sealed[sector]) return;
+		if (sector === count - 1) { finished = allSealed(); return; }
 		sector++; remember();
 	}
-	// Visiting a chapter preserves scores; only edits invalidate affected records.
 	// Opening the current point seals it, including the final chapter.
 	function goto(target) {
 		if (!Number.isInteger(target) || target < 0 || target >= count) return;
-		if (target === sector) records[sector] = reading(sector, scratch).score;
-		else if (target > sector) {
-			for (let k = sector; k < target; k++) records[k] = reading(k, scratch).score;
-			sector = target; remember();
-		}
+		if (target === sector) sealed[sector] = 1;
+		else if (target > sector) { sealed.fill(1, sector, target); sector = target; remember(); }
 		else { sector = target; finished = false; remember(); }
-		if (sector === count - 1 && records.every(value => value >= 0)) finished = true;
+		if (sector === count - 1 && allSealed()) finished = true;
 	}
 	function back() { goto(sector - 1); }
-	function total() { let sum = 0; for (const score of records) if (score >= 0) sum += score; return sum; }
+	function total() { let sum = 0; for (let k = 0; k < count; k++) if (sealed[k]) sum += scores[k]; return sum; }
 	// the assist raises the weaker sector first, so fixing the current one can never
 	// spend the previous sector's score and vice versa
 	function objective(from) {
@@ -110,14 +112,10 @@ function flightMission(engine, seed = 81273) {
 		}
 	}
 	function settle(from) {
-		let n = 0, low = -1;
-		for (let k = from; k <= sector; k++) for (let type = 0; type < 3; type++) {
-			if (session.controls[k * 3 + type].value !== orig[n] && low < 0) low = k;
-			n++;
-		}
-		if (low < 0) return;
-		undoType = -1;
-		invalidate(low);
+		let n = 0;
+		for (let k = from; k <= sector; k++) for (let type = 0; type < 3; type++)
+			if (session.controls[k * 3 + type].value !== orig[n++]) undoType = -1;
+		evaluate();
 	}
 	// degraded tiers walk only part-way toward the searched optimum; the arrival state
 	// stays a candidate so a partial assist never lands below the sector's start
@@ -162,7 +160,7 @@ function flightMission(engine, seed = 81273) {
 		degrade(from, minigame[sector]);
 	}
 	restart();
-	return { count, records, arrival, reading, control, available, assist, minigame, set, undo, reset, commit, advance, back, goto, total, restart,
+	return { count, scores, sealed, arrival, reading, control, available, assist, minigame, set, undo, reset, commit, advance, back, goto, total, restart,
 		get seed() { return seed; }, get session() { return session; }, get sector() { return sector; },
 		get finished() { return finished; }, get canUndo() { return !finished && undoType >= 0; } };
 }
