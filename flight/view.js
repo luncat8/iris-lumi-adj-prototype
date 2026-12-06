@@ -95,7 +95,7 @@ function render() {
 		const item = mission.control(type), live = mission.available(type);
 		controls[type].value = item.value;
 		controls[type].disabled = mission.finished || !live;
-		refs[`value-${type}`].textContent = !live ? 'Locked' : type === 2 ? `${item.value} / 9` : `${item.value > 0 ? '+' : ''}${item.value}`;
+		refs[`value-${type}`].textContent = !live && !item.value ? 'Locked' : type === 2 ? `${item.value} / 9` : `${item.value > 0 ? '+' : ''}${item.value}`;
 	}
 	const offline = [];
 	for (let kind = 0; kind < 4; kind++) if (!mission.available(kind)) offline.push(TOOL_NAMES[kind]);
