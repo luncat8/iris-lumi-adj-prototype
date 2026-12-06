@@ -27,11 +27,12 @@ run.commit(); const first = run.total(); run.commit(); assert.equal(run.total(),
 run.advance(); assert.equal(run.sector, 1);
 const past = Array.from(run.session.result.slice(0, 6));
 run.set(0, 9); assert.deepEqual(Array.from(run.session.result.slice(0, 6)), past);
-run.commit(); run.back(); assert.equal(run.sector, 0); assert.equal(run.total(), 0);
+run.commit(); const recorded = run.total();
+run.back(); assert.equal(run.sector, 0); assert.equal(run.total(), recorded);
 run.back(); assert.equal(run.sector, 0);
 run.commit(); run.advance(); run.commit(); run.advance(); run.back(); run.back();
 assert.equal(run.sector, 0, 'Any earlier sector may be reopened');
-assert.equal(run.total(), 0, 'Reopening clears the record and everything after it');
+assert.equal(run.total(), recorded, 'Visiting earlier chapters preserves all records');
 run.restart(); assert.deepEqual(Array.from(run.session.result), initial);
 for (let k = 0; k < run.count; k++) {
 	for (let type = 0; type < 3; type++) run.set(type, run.control(type).solution);
@@ -43,7 +44,7 @@ const settled = Array.from(run.session.result);
 run.assist(100);
 assert.deepEqual(Array.from(run.session.result), settled, 'Assist stands down after completion');
 run.back(); assert.equal(run.finished, false); assert.equal(run.sector, 6);
-assert.equal(run.records[6], -1); assert.equal(run.records[7], -1);
+assert.ok(run.records[6] >= 0 && run.records[7] >= 0, 'Visiting a completed route preserves its scores');
 
 // chapter navigation: forward jumps record every sector crossed, backward jumps reopen
 run.restart();
@@ -56,11 +57,13 @@ run.restart();
 for (let k = 0; k < 3; k++) { run.commit(); run.advance(); }
 assert.equal(run.sector, 3);
 assert.equal(run.total(), jumped, 'A jump records the same scores as moving one sector at a time');
+const beforeVisit = Array.from(run.records);
+const valuesBeforeVisit = run.session.controls.map(item => item.value);
 run.goto(1);
 assert.equal(run.sector, 1);
 assert.ok(run.records[0] >= 0, 'Sectors before the reopened one stay locked');
-assert.equal(run.records[1], -1, 'Opening an earlier sector reopens it');
-assert.equal(run.records[3], -1, 'Its later records clear with it');
+assert.deepEqual(Array.from(run.records), beforeVisit, 'Backward navigation preserves every record');
+assert.deepEqual(run.session.controls.map(item => item.value), valuesBeforeVisit, 'Navigation preserves settings');
 run.goto(run.sector);
 assert.equal(run.sector, 1);
 assert.ok(run.records[1] >= 0, 'Opening the current sector seals it');
@@ -71,7 +74,9 @@ run.goto(run.sector);
 assert.equal(run.finished, true, 'Sealing the final sector completes the mission');
 run.goto(0);
 assert.equal(run.finished, false, 'Opening an earlier point after completion reopens the approach');
-assert.equal(run.records[0], -1);
+assert.ok(run.records.every(value => value >= 0), 'Completed records survive navigation');
+run.set(0, run.control(0).value === 9 ? 8 : 9);
+assert.ok(run.records.every(value => value === -1), 'An actual edit still invalidates affected records');
 
 // availability: progressive unlock windows, seeded rolls and locked edits
 run.restart();

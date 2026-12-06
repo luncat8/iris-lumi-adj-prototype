@@ -82,7 +82,7 @@ async function run() {
 		assert.match(await flightRef('minigame-value').textContent(), /90%/);
 		await flightDot(0).click();
 		assert.match(await flightRef('sector').textContent(), /Sector 1/);
-		assert.match(await flightRef('solved').textContent(), /0\/8/, 'Opening an earlier point reopens it and clears later records');
+		assert.match(await flightRef('solved').textContent(), /1\/8/, 'Opening an earlier point preserves its record');
 		for (let k = 1; k <= 7; k++) {
 			await flightDot(k).click();
 			if (k === 3) assert.equal(await page.locator('[data-control="2"]').isDisabled(), false, 'Damper opens at sector 4');
@@ -91,6 +91,8 @@ async function run() {
 		assert.equal(await flightRef('summary').isVisible(), true, 'Sealing the final point completes the mission');
 		assert.match(await flightRef('solved').textContent(), /8\/8/);
 		await flightDot(0).click(); assert.equal(await flightRef('summary').isHidden(), true);
+		assert.match(await flightRef('solved').textContent(), /8\/8/, 'Revisiting a completed route preserves all records');
+		assert.equal(await page.locator('.route .dot.good, .route .dot.mid, .route .dot.poor').count(), 8);
 		await page.setViewportSize({ width: 390, height: 900 });
 		assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Courier game must fit mobile width');
 		await page.setViewportSize({ width: 1440, height: 1100 });

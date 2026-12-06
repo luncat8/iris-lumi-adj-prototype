@@ -68,9 +68,8 @@ function flightMission(engine, seed = 81273) {
 		if (sector === count - 1) { finished = records.every(value => value >= 0); return; }
 		sector++; remember();
 	}
-	// chapter navigation: a forward jump seals every sector it crosses, a backward jump
-	// reopens the target and clears its record and everything after it, and opening the
-	// current point seals it — the final chapter has no next point to proceed to
+	// Visiting a chapter preserves scores; only edits invalidate affected records.
+	// Opening the current point seals it, including the final chapter.
 	function goto(target) {
 		if (!Number.isInteger(target) || target < 0 || target >= count) return;
 		if (target === sector) records[sector] = reading(sector, scratch).score;
@@ -78,7 +77,7 @@ function flightMission(engine, seed = 81273) {
 			for (let k = sector; k < target; k++) records[k] = reading(k, scratch).score;
 			sector = target; remember();
 		}
-		else { sector = target; invalidate(); remember(); }
+		else { sector = target; finished = false; remember(); }
 		if (sector === count - 1 && records.every(value => value >= 0)) finished = true;
 	}
 	function back() { goto(sector - 1); }

@@ -40,3 +40,13 @@ next: playtest whether pilots understand the drift/damping distinction and use t
 - decision: the numeric solved share sits in the mission meta line (`SOLVED 5/8 · 63%`) — always visible, beside the locked average, without adding a element to the route line.
 - pitfall: `render()` rebuilds each dot's `className`, so the base `dot` class must be re-added on every paint; a selector like `.route .dot` silently matches nothing once it is overwritten (found by the browser smoke).
 - next: playtest whether players discover the current-point seal for the final chapter; consider level-color thresholds tuned to the mission target if the mint band reads as too generous.
+
+## flight.5 — preserve records on chapter visits
+- review: flight.4 coupled backward navigation to score invalidation; visiting is now separate from editing, and the navigation comment is within the two-comment budget.
+- changed: `flight/model.js` — fix; backward visits preserve all records and settings while reopening editing after completion.
+- changed: `flight/index.html`, `plan-flight.md` — docs; navigation preserves records, actual edits still invalidate from the changed sector onward.
+- changed: `playground/test/flight.js`, `playground/test/browser.js` — regression coverage for backward visits, completed-route records/colors/progress and subsequent edit invalidation.
+- changed: `plan-lab-presets.md` — design; named engine/configuration presets with Explore and generic sequential Play, descriptor-driven controls and preserved chapter records.
+- validation: touched JS passes `node --check`; focused flight tests and `npm test` pass; 414 contract sessions, 188 fits, flight balance 97.0, browser page_errors=0 external_requests=0.
+- decision: only navigation semantics change; causal score invalidation remains necessary when player or assist settings actually change.
+- next: implement the preset catalogue and shared example factory with deterministic capability/witness tests before adding Play UI.
