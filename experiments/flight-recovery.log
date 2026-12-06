@@ -1,0 +1,12 @@
+key=damper d1 n=89 arrival=8.2 recovered=97.8 mid60=100% good85=98% single_best=100.0 single_fullfix=32
+key=damper d2 n=89 arrival=8.3 recovered=96.7 mid60=100% good85=96% single_best=100.0 single_fullfix=21
+key=damper d3 n=89 arrival=8.4 recovered=96.7 mid60=100% good85=94% single_best=100.0 single_fullfix=18
+key=pulse d1 n=164 arrival=10.6 recovered=95.6 mid60=100% good85=97% single_best=99.5 single_fullfix=0
+key=pulse d2 n=164 arrival=10.6 recovered=91.1 mid60=100% good85=92% single_best=98.2 single_fullfix=0
+key=pulse d3 n=164 arrival=10.6 recovered=85.5 mid60=100% good85=66% single_best=97.5 single_fullfix=0
+key=trim d1 n=118 arrival=9.0 recovered=77.1 mid60=95% good85=26% single_best=97.1 single_fullfix=0
+key=trim d2 n=118 arrival=9.2 recovered=57.2 mid60=40% good85=14% single_best=92.9 single_fullfix=0
+key=trim d3 n=118 arrival=7.1 recovered=48.4 mid60=36% good85=14% single_best=96.0 single_fullfix=0
+delta=1 score_two_sectors_later_mean=22.0 p10=2.4 p50=5.9
+delta=2 score_two_sectors_later_mean=20.8 p10=2.3 p50=5.6
+delta=3 score_two_sectors_later_mean=20.4 p10=2.1 p50=5.6
