@@ -57,8 +57,10 @@ getObj().data().action()
 	playground/gold-river.js — seeded gold-specific 1-b target generation; native simulation stays shared.
 	playground/gold-model.js — gold-run rules, recovery scoring, local redo and progression.
 	playground/gold-view.js / gold.css — gold gameplay controls, sluice visualization and mode navigation.
-	playground/session.js — active session, user actions, render orchestration.
+	playground/session.js — active session, explore/play mode, edit gating, user actions, render orchestration.
 	playground/registry.js — runnable engine catalogue.
+	playground/presets.js — curated lab examples, exact capability validation, preset matching.
+	playground/play-model.js / play-view.js — chapter play over a lab session (focus, seals, live chapter alignment) / play bar and summary.
 	playground/engines/e1b.js — native 1-b adapter, exhaustive/witness evidence, human/auto fit.
 	playground/engines/e1a.js — native 1-a adapter, heuristic subset evidence, human/auto fit.
 	playground/engines/e1e.js — native 1-e debug-skin adapter, experimental evidence, human/auto fit.
@@ -66,8 +68,8 @@ getObj().data().action()
 	playground/engines/eqwen.js — native qwen (`Q3_`) adapter, greedy subset evidence, human/auto fit.
 	playground/colors.js / subpoints.js — numeric palette / seeded availability masks.
 	playground/gui-chart.js — canvas, scales, geometry and point readout.
-	playground/gui-grid.js / gui-slider.js — aligned columns / stepped input and ghosts.
-	playground/gui-toolbar.js — toolbar events, options, stats and evidence.
+	playground/gui-grid.js / gui-slider.js — aligned columns and chapter headers / stepped input, ghosts and external freeze.
+	playground/gui-toolbar.js — toolbar events, examples row, options, stats and evidence.
 	playground/style.css — root layout and control appearance.
 	playground/test/ — HTML-derived VM contract tests and real-browser smoke.
 - new code goes to its owner, never appended "because the file is already there". no owner exists -> new file + header + map entry.
