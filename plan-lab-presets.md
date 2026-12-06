@@ -1,68 +1,72 @@
-# Curve laboratory examples — presets and sequential play
+# Curve laboratory examples — presets and chapter play
 
 ## Goal and boundaries
 
-The Curve laboratory offers named, reproducible examples that can be explored with the existing full-curve tools or played one adjustment point at a time. A **preset** selects an engine, seed and supported configuration. A **scenario** is the sequential-play experience around that preset; it does not replace the engine's simulation or target generator.
+The Curve laboratory offers named, reproducible examples that can be explored with the full-curve tools or played one adjustment point at a time. A **preset** selects an engine, seed and exact configuration. **Play** is a mode of the laboratory over the same session: the same chart and slider columns, with focus on one chapter (adjustment point) at a time and a live state on every chapter. Neither replaces an engine's simulation or target generator.
 
-Every registered engine is accessible. Gold run and Courier approach retain their own targets, scores and tool rules. Lab examples are not passed into `flightMission`: that model assumes eight points, three integer controls per point and the 1-b simulation, while the catalogue includes fractional controls, different lengths and 1-e's four controls per point.
+Every registered engine is accessible. Gold run and Courier approach keep their own targets, scores and tool rules; lab examples are not passed into `flightMission` (eight points, three integer controls, 1-b only). Classic scripts and local data only: `file://` and HTTP, no build, backend or external assets. Presets describe generated examples, not saved player sessions. Persistence, import/export, share links and a local assist are outside this release.
 
-The first release uses classic scripts and local data, works under both `file://` and HTTP, and requires no build, backend, account or external assets. Presets describe generated examples, not saved player sessions. Import/export, persistent progress and applying the flight minigame helper to other engines are outside this release.
+## Engine facts the design rests on
+
+| engine | N | chapters | samples per chapter | controls per point | tolerance |
+|---|---|---|---|---|---|
+| 1-b | 48–144 | 8/12/16/24 | 6 | 3, integer | 0.05 |
+| 1-a | 12 | 12 | 1 | 3, steps 0.5/0.1 | 0.15 |
+| 1-e | 24 | 24 | 1 | 4 (two 3rd-type), mixed steps, many disabled | 0.05 |
+| 1-c A/B/C | 16 | 16 | 1 | 3, mixed steps, some disabled | 0.05 |
+| qwen | 40 | 40 | 1 | 3, mixed steps, some disabled | 0.25 |
+
+Consequences: a chapter strip must hold 40 chapters on a phone, so chapter state lives on the slider columns, which are already aligned with the chart and scroll with it. Most chapters are a single sample, so a matched-sample share per chapter is binary and useless as a progress number; a tolerance-relative alignment is used instead. Every engine's first point is sample 0, so no chapter-less prefix exists; scoring still starts at `points[0]` so a future engine with a prefix stays correct.
 
 ## Entry and player flow
 
-- Add an **Examples** selector inside Curve lab, with a short explanation and **Explore** / **Play** actions. Preserve the existing engine and configuration toolbar for custom work.
-- Start with one validated curve preset for each registry entry: 1-b, 1-a, 1-e, 1-c A/B/C and qwen. Add a 1-b straight-line example and a sparse-3rd example to demonstrate existing capabilities. Titles describe behavior, not unverified difficulty.
-- Selecting an example shows its engine, seed, point count, task, stage and sparsity before loading. Loading is explicit; merely browsing the selector does not destroy the active session.
-- **Explore** loads a fresh zero-control session into the existing chart, slider grid, evidence panel and fit tools. Show/apply witness remain laboratory actions.
-- **Play** loads the same target into a chapter-based view: point buttons, current and next error, current-point controls, reset-to-arrival, and a visible **Record & next** action. The last point has an explicit **Finish / record** action; clicking the current chapter may also record it.
-- **Play current example** starts from the current laboratory configuration, including custom configurations, with zero player controls. Label this as a fresh attempt. It must reproduce the current target; it must not silently select a nearby built-in preset.
-- **Inspect in lab** transfers the active play session and settings to exploration, retaining the attempt in memory. Returning without changes resumes it. Changes made in the lab explicitly start a new attempt rather than merging lab edits into old records.
-- Changing engine, preset, seed or configuration starts a new attempt only through an explicit load/start action. Restart repeats the same example; a new seed is a separate action. Switching to Gold run or lab navigation alone does not discard an in-memory attempt.
+- An **Examples** row in the lab toolbar: a selector (`Custom — current settings` plus the curated presets), a one-line preview (engine, seed, points, task, stage, sparsity and what to watch for) and **Load** / **Play** buttons. Browsing the selector only updates the preview; it never touches the session.
+- **Load** creates the preset's session in Explore. **Play** creates it fresh (zero controls) and enters Play. With `Custom` selected, Load is disabled and Play starts a fresh attempt on the current configuration — it must reproduce the current target, never a nearby preset. A preset whose configuration is later edited in the toolbar shows as `Custom`.
+- **Play mode** keeps chart, stats and slider columns. Only the current chapter's sliders are editable; other columns are visibly frozen. Each column header is the chapter button: a click focuses that chapter. The play bar shows chapter `k / K` and its x, current and next chapter alignment, sealed and matched counts, **Reset chapter** (to the settings on arrival), **Seal & next** (on the last chapter: **Finish**), and **Back to lab**.
+- Fit, show/apply witness, New level and configuration inputs are Explore-only and hidden in Play. A whole-curve fit cannot honour a one-point-at-a-time promise.
+- **Back to lab** keeps the attempt with the session. While an attempt exists, Explore shows **Resume play**. Any mutation in Explore during a suspended attempt (slider, reset, fit, apply witness) marks the attempt **assisted**; the summary says so. Creating a new session (configure, New level, Load, Play) discards the old attempt. Navigation between Gold run and the lab keeps it.
+
+## Chapter state
+
+- Chapter k watches samples `[points[k], points[k+1])`; the last ends at `N`.
+- Chapter alignment = `100 / (1 + (max|Δ| / (3·tolerance))²)`, so the engine's strict tolerance maps to 90%. **Matched** uses the engine's strict rule `max|Δ| < tolerance` (alignment above 90). Levels: matched = mint, max|Δ| below 3·tolerance (≥ 50%) = amber, else red.
+- **Every chapter always shows its live state**: level color and rounded alignment percentage on every column header, recomputed after every evaluation. Edits upstream repaint downstream chapters; nothing is ever cleared.
+- **Sealing** is a flag, never a frozen score. Seal & next seals the current chapter and moves on; clicking a later chapter seals every chapter crossed; clicking the current chapter seals it; clicking an earlier chapter only moves focus. Sealed headers are filled, unsealed ones ringed. Edits and resets never unseal.
+- The arrival baseline is the current chapter's control values when focus arrives; Reset chapter restores them. No-op edits change nothing.
+- **Finished** when every chapter is sealed and the last one is sealed from the last chapter. **Success** when, at that moment, every chapter is matched (whole curve within tolerance). The summary shows matched K/K, whole-curve max|Δ| and the assisted flag. Focusing an earlier chapter after finishing reopens editing.
+- Controls come from descriptors: every control with `x === points[k]`, any count and type, native step/range, `enabled` respected. Disabled controls stay disabled and zero; a chapter without enabled controls can still be sealed.
+- No availability lottery and no minigame: native availability and the sparse mask are authoritative.
 
 ## Preset data and reproducibility
 
-`playground/presets.js` owns a small declarative catalogue and validation against `playgroundEngines()`. Each entry has a stable ID, title, explanation, engine ID, unsigned seed, and `{points, stage, task, subpoints}`. No functions, response matrices, copied targets or copied witnesses belong in the catalogue.
+`playground/presets.js` owns the declarative catalogue and its exact validation. Entry: `{id, title, summary, engine, seed, points, stage, task, subpoints}` — no functions, targets or witnesses. Validation is exact: unknown engine, unsupported point count, task, stage on a fixed-stage engine (must be 3) or sparse mode is an error, never the toolbar's nearest-supported fallback. Titles describe observed behaviour, not difficulty.
 
-Use exact capability checks rather than the toolbar's nearest-supported fallback. A preset that asks for an unsupported point count, task, stage or sparse mode is an error, not a silently different example. Fixed-stage engines use their native stage. Choose supported point counts from each adapter rather than imposing eight or twelve on every engine.
+Curated first set: 1-b (default wave + filter, impulse-only warm-up at stage 1, straight-line task, sparse 3rd at 16 points), one each for 1-a, 1-e, 1-c A/B/C and qwen.
 
-A preset's seed and complete configuration reproduce its target for the current generator. Add compact target/witness regression fixtures for the curated entries so generator changes cannot silently redefine an example. If a generator intentionally changes, review the fixture and preset description together. Do not claim identical reproduction across arbitrary future generator revisions or offer durable share links in this release.
+Tests pin a short hash of each preset's target. A generator change that redefines an example fails the test; the fixture and the preset text are reviewed together. No claim of reproduction across future generator revisions.
 
-Label a manually altered configuration **Custom**. A preset is identified by its full configuration, not its display title or seed alone. Loading always creates independent arrays; editing an attempt never mutates catalogue data or another session.
+## Ownership
 
-## Shared session boundary
+- `presets.js` — catalogue, exact validation, preset ↔ configuration matching.
+- `play-model.js` — chapter index, seals, live chapter scores, arrival values, assisted/finished flags. Pure functions over a session; no DOM; reuses preallocated buffers sized at start.
+- `play-view.js` — play bar and summary DOM, its own events.
+- `session.js` — single creation path (`configure`), mode, edit gating through the play model, busy guard. Mode changes and loads are rejected while a fit runs.
+- `gui-grid.js` — column headers become buttons and paint chapter state when given one; `gui-slider.js` accepts an external freeze.
+- `gui-toolbar.js` — examples row, mode-dependent visibility.
+- `index.html` owns script order; `main.js` stays composition only.
 
-Keep `playground/registry.js` as the engine registry. A named `playground/example.js` owner resolves a preset or custom configuration, validates capabilities and creates an independent `{engine, config, session}` example. Both exploration and play use it. The factory delegates to the existing adapter `create` and `evaluate`; it never recreates native math.
+No separate example factory: the session already owns the only creation path and Play reuses the same session, so a factory would only forward to `engine.create`.
 
-Refine `playground/session.js` to accept an already-created example through a public load method and expose an explicit handoff for the active example. View code does not reach into its closure. Keep `playground/main.js` as composition only. Load all required native sources and adapters statically in root `index.html`; no dynamic fetch or imports are necessary.
+## Implementation slices
 
-Only hand the active example between controllers when no fit is running. Preserve the existing busy guard so an asynchronous laboratory fit cannot continue mutating a newly started play attempt. Mutations have one owner at a time.
-
-## Sequential-play model
-
-`playground/play-model.js` owns the active point, arrival settings, records, reset and chapter navigation. `playground/play-view.js` owns controls, point buttons and feedback; its CSS is scoped to the play view. These are generic laboratory features, not copies of flight's mission logic.
-
-- Chapters are the session's ordered `points`, not a fixed count. Chapter k watches samples `[points[k], points[k+1])`, with the final chapter ending at `N`. Ignore any prefix before the first adjustment point in chapter scoring; keep it visible in the full-chart readout.
-- Build controls by matching each descriptor's `x` to the current point. Support multiple controls of the same type and use descriptor names, ranges, steps and enabled flags. Never index controls as `point * 3 + type`; 1-e has two 3rd-type controls. Disabled controls stay disabled and zero.
-- A change snaps to the descriptor's native step, clamps to its range, evaluates through the adapter and updates current and next feedback. Reuse result and scoring buffers; evaluation is input-driven, not a new frame loop.
-- Report local maximum absolute error and matched samples / sample count, using the engine's strict `abs(error) < tolerance` rule. A chapter is matched only when every sample in its interval matches. Do not transplant flight's RMS-derived 85/100 threshold across engines with different scales.
-- Record the measured local error, matched-sample count and matched status when leaving a point forward or explicitly recording it. A forward jump records each crossed chapter using its actual settings; the destination is left as-is. A backward visit changes focus and arrival baseline only: it preserves all records, colors, values and progress.
-- An actual edit or reset invalidates records from the earliest changed point onward, because controls affect the future. Reset restores that chapter's arrival values, not zero or a witness. A no-op edit/reset does not erase records. Navigation after completion reopens editing without erasing scores.
-- Show **Recorded X/Y** separately from **Matched X/Y**. A recorded poor chapter is not a solved chapter. Completion requires every chapter to have a record; success requires every recorded chapter to match. The final summary includes whole-curve maximum error so any unmatched prefix is visible.
-- No availability lottery or minigame is imposed. Native engine availability and the selected sparse mask remain authoritative. Early chapters can legitimately lack a control type.
-- Keep whole-curve auto/human fit and show/apply witness in Explore only. Existing `fit` resets or changes controls globally; calling it as a local play helper would break the current/previous-point promise. A future local assist needs its own scoped adapter contract and tests.
-
-## Ownership and implementation slices
-
-1. **Catalogue and example factory:** add `presets.js`, `example.js` and focused Node tests; validate all curated configurations, deterministic creation and witness replay within each adapter's rounding bound. Review descriptive names against measured behavior before publishing them.
-2. **Explore access:** wire the selector and explicit load action into the toolbar/session boundary, keeping current custom controls intact. Update script order, composition and the ownership map in `AGENTS.md`.
-3. **Play model:** implement descriptor-driven chapter control/scoring and record lifecycle with focused tests for every engine. Prove that merely visiting earlier points preserves records and that actual changes invalidate downstream records.
-4. **Play view and handoff:** add the scoped view, clear record/next/finish actions, mode switching and lab inspection without copying simulation or controller internals.
-5. **Completion validation:** run the full suite because root composition and script order change; add browser coverage for file and HTTP boot, keyboard use and mobile layout. Keep implementation evidence in `archive/lab-presets-worklog.md`, not in this design.
+1. Catalogue + validation + tests (all presets create deterministically, zero controls, witness replays within each adapter's bound, target hashes pinned, invalid entries rejected).
+2. Examples row and exact Load in Explore.
+3. Play model with tests on every engine: chapter boundaries, alignment/matched rule, live repaint, seal lifecycle (forward/backward/current/final), reset to arrival, edit gating, assisted flag, finish/success, revisit after finish.
+4. Play mode in the lab: grid chapter headers and freezing, play bar, mode switching, busy rejection.
+5. Full suite (root script order changes): browser coverage for file/HTTP boot, one preset per engine in Play, keyboard on chapter headers and sliders, mobile width. Evidence goes to `archive/lab-presets-worklog.md`.
 
 ## Acceptance and manual pass
 
-Automated checks cover unique preset IDs, exact capability validation, stable generation, zero initial controls, independent session buffers, witness reachability and evidence still scoped to the generated target. Test fractional step snapping (1-a/1-c/qwen), four controls per point (1-e), sparse disabled controls, chapter sample boundaries, invalid navigation, forward jumps, record preservation on backward visits, downstream invalidation on edits, reset baselines and completion/revisit behavior. Test busy-fit handoff rejection and unchanged resumption after inspection.
+Automated: unique IDs, exact validation, stable targets, independent buffers, fractional snapping (1-a/1-c/qwen), four controls per point (1-e), disabled controls, chapter sample boundaries, live state after upstream edits, seals never cleared, reset baselines, edit gating outside the current chapter, finish/success/assisted, busy rejection, resume after Back to lab.
 
-Browser smoke loads at least one preset per engine, enters Play, edits a control, records a chapter, revisits it, inspects in lab and returns. Cover final recording, restart/new seed, explicit-load behavior, switching Gold/lab/play, and `file://` without network requests.
-
-Manual pass: confirm example descriptions match the observed effects; the seed and settings are easy to identify; current/next errors respond causally; extra and fractional controls remain usable; unavailable tools are explained; recorded and matched counts are distinct; prior chapter colors survive a visit; finish is discoverable; keyboard focus follows chapter navigation; and the layout fits a narrow screen without hiding the record action.
+Manual pass: preview text matches observed behaviour; seed and settings identifiable; every chapter header shows a color and percentage at all times; an upstream edit visibly repaints downstream headers; frozen columns read as frozen; Seal & next and Finish are discoverable; keyboard focus follows chapter navigation; on a 390 px screen the play bar stays usable and the chapter headers scroll with the chart.
