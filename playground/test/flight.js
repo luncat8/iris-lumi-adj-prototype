@@ -114,6 +114,41 @@ skipped.assist(0);
 assert.equal(skipped.records[6], kept, 'A skipped minigame changes nothing');
 assert.ok(skipped.reading(6, reading).score >= skipped.arrival[0] - 1e-9);
 
+// helper access: full tiers fly offline tools, degraded tiers never touch them.
+// A bad trim locked at point 6 sends a slope and wave mess into point 8, whose pulse
+// and damper are offline there — only the helper can fly them.
+function messyPoint8() {
+	const trial = vm.runInContext('flightMission(flightScenario())', context);
+	for (let k = 0; k < 5; k++) {
+		for (let type = 0; type < 3; type++) if (trial.available(type)) trial.set(type, trial.control(type).solution);
+		trial.commit(); trial.advance();
+	}
+	for (let type = 0; type < 3; type++) if (trial.available(type)) trial.set(type, trial.control(type).solution);
+	trial.set(1, trial.control(1).solution > 0 ? -9 : 9);
+	trial.commit(); trial.advance();
+	for (let type = 0; type < 3; type++) if (trial.available(type)) trial.set(type, trial.control(type).solution);
+	trial.commit(); trial.advance();
+	return trial;
+}
+const helped = messyPoint8();
+helped.commit();
+const drifted = helped.reading(7, reading).score;
+helped.assist(90);
+assert.ok(helped.reading(7, reading).score > drifted, 'A full tier improves the sector it assists');
+assert.notEqual(helped.control(0).value, 0, 'The full tier flies the offline pulse');
+assert.notEqual(helped.control(2).value, 0, 'The full tier flies the offline damper');
+assert.ok(helped.records[6] >= 0, 'The 90% tier leaves the previous record alone');
+assert.equal(helped.records[7], -1, 'The assist reopens the sector it edited');
+helped.set(0, 3);
+assert.notEqual(helped.control(0).value, 3, 'Offline sliders still reject pilot edits');
+helped.set(1, helped.control(1).min);
+assert.notEqual(helped.control(0).value, 0, 'Helper-set offline values survive evaluation');
+const gated = messyPoint8();
+gated.commit();
+gated.assist(50);
+assert.equal(gated.control(0).value, 0, 'Degraded tiers never touch offline sliders');
+assert.equal(gated.control(2).value, 0, 'Degraded tiers never touch offline sliders');
+
 console.log('Courier mission: scoring, availability, assist tiers, redo and completion passed.');
 
 let average = 0;
