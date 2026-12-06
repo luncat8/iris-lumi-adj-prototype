@@ -118,3 +118,5 @@ minigame 30%
 
 use points line as buttons (act like chapters in book): click next point proceed to it. it these test all points available to user so not need to restrict - just mark with colors what solution level and border highlight current as double bordr i think will be good.
 and think where put numeric % of solved.
+do not clear its record and everything after it.
+make plan to access and play examples from Curve laboratory - as a scenario or preset
