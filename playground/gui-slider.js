@@ -1,5 +1,5 @@
 // owns: stepped vertical slider interaction and witness marker
-// edit for: pointer/keyboard behavior, accessibility, slider geometry
+// edit for: pointer/keyboard behavior, accessibility, slider geometry, external freeze
 
 function playgroundSlider(control, color, onChange, onActive) {
 	const el = document.createElement('div');
@@ -21,9 +21,15 @@ function playgroundSlider(control, color, onChange, onActive) {
 	const thumb = document.createElement('i');
 	thumb.className = 'pg-slider-thumb';
 	el.append(track, zero, ghost, thumb);
-	let dragging = false;
+	let dragging = false, frozen = false;
 	const position = value => 4 + (control.max - value) / (control.max - control.min) * 104;
-	function sync(reveal) {
+	// play mode freezes columns outside the current chapter without touching `enabled`
+	function sync(reveal, freeze = false) {
+		if (frozen !== freeze) {
+			frozen = freeze;
+			el.tabIndex = control.enabled && !frozen ? 0 : -1;
+			el.setAttribute('aria-disabled', String(!control.enabled || frozen));
+		}
 		const y = position(control.value), origin = position(0);
 		el.setAttribute('aria-valuenow', control.value);
 		thumb.style.top = y - 4 + 'px';
@@ -34,7 +40,7 @@ function playgroundSlider(control, color, onChange, onActive) {
 		ghost.style.top = position(control.solution) - 1 + 'px';
 	}
 	function set(value) {
-		if (!control.enabled) return;
+		if (!control.enabled || frozen) return;
 		const decimals = (String(control.step).split('.')[1] || '').length;
 		const quantized = Number((control.min + Math.round((value - control.min) / control.step) * control.step).toFixed(decimals));
 		const next = Math.max(control.min, Math.min(control.max, quantized));
@@ -46,7 +52,7 @@ function playgroundSlider(control, color, onChange, onActive) {
 		set(control.max - (event.clientY - rect.top - 4) / (rect.height - 8) * (control.max - control.min));
 	}
 	el.addEventListener('pointerdown', event => {
-		if (!control.enabled || event.button !== 0) return;
+		if (!control.enabled || frozen || event.button !== 0) return;
 		event.preventDefault();
 		el.focus();
 		el.setPointerCapture(event.pointerId);
@@ -61,7 +67,7 @@ function playgroundSlider(control, color, onChange, onActive) {
 	el.addEventListener('focus', () => onActive(control.x));
 	el.addEventListener('dblclick', () => set(0));
 	el.addEventListener('keydown', event => {
-		if (!control.enabled) return;
+		if (!control.enabled || frozen) return;
 		let value;
 		switch (event.key) {
 			case 'ArrowUp': case 'ArrowRight': value = control.value + control.step; break;
