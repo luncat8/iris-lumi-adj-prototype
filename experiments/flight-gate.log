@@ -1,0 +1,24 @@
+create_ms seed=1 52 attempts=2 misses_left=0
+create_ms seed=2 40 attempts=2 misses_left=0
+create_ms seed=3 21 attempts=1 misses_left=0
+create_ms seed=4 19 attempts=1 misses_left=0
+create_ms seed=5 18 attempts=1 misses_left=0
+attempts_used: max=3 mean=1.40
+gate_misses_left: routes_with_misses=0/30 worst=0
+recovery key=damper d1 n=205 mean=96.6 min=72.2
+recovery key=damper d2 n=181 mean=95.6 min=68.2
+recovery key=damper d3 n=160 mean=94.7 min=69.3
+recovery key=pulse d1 n=402 mean=95.5 min=71.0
+recovery key=pulse d2 n=402 mean=92.0 min=64.4
+recovery key=pulse d3 n=402 mean=87.9 min=67.2
+recovery key=trim d1 n=304 mean=80.3 min=58.5
+recovery key=trim d2 n=304 mean=62.8 min=29.6
+single key=damper d1 n=205 mean=31.3 max=99.4
+single key=damper d2 n=181 mean=31.5 max=97.5
+single key=damper d3 n=160 mean=30.8 max=95.8
+single key=pulse d1 n=402 mean=36.0 max=96.2
+single key=pulse d2 n=402 mean=35.7 max=96.8
+single key=pulse d3 n=402 mean=35.3 max=94.6
+single key=trim d1 n=304 mean=32.6 max=94.4
+single key=trim d2 n=304 mean=32.1 max=92.9
+sloppy_player_average=80.7 over 10 routes
