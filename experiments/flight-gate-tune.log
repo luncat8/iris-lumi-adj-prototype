@@ -1,0 +1,10 @@
+passes=2 floor=50 total_miss=116/2326 pulse d1:0/398 pulse d2:0/398 pulse d3:0/398 trim d1:1/302 trim d2:115/302 damper d1:0/198 damper d2:0/176 damper d3:0/154
+passes=2 floor=55 total_miss=147/2326 pulse d1:0/398 pulse d2:0/398 pulse d3:1/398 trim d1:2/302 trim d2:142/302 damper d1:0/198 damper d2:1/176 damper d3:1/154
+passes=2 floor=60 total_miss=172/2326 pulse d1:1/398 pulse d2:1/398 pulse d3:4/398 trim d1:5/302 trim d2:159/302 damper d1:0/198 damper d2:1/176 damper d3:1/154
+passes=3 floor=50 total_miss=105/2326 pulse d1:0/398 pulse d2:0/398 pulse d3:0/398 trim d1:0/302 trim d2:105/302 damper d1:0/198 damper d2:0/176 damper d3:0/154
+passes=3 floor=55 total_miss=129/2326 pulse d1:0/398 pulse d2:0/398 pulse d3:0/398 trim d1:1/302 trim d2:128/302 damper d1:0/198 damper d2:0/176 damper d3:0/154
+passes=3 floor=60 total_miss=159/2326 pulse d1:0/398 pulse d2:0/398 pulse d3:1/398 trim d1:2/302 trim d2:156/302 damper d1:0/198 damper d2:0/176 damper d3:0/154
+passes=2 floor=55 seeds_with_misses=30/30 worst_route_misses=8
+passes=2 floor=60 seeds_with_misses=30/30 worst_route_misses=10
+passes=3 floor=55 seeds_with_misses=30/30 worst_route_misses=8
+passes=3 floor=60 seeds_with_misses=30/30 worst_route_misses=9
