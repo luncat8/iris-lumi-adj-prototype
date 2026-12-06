@@ -61,3 +61,14 @@ next: playtest whether pilots understand the drift/damping distinction and use t
 - decision: with live scores, records lose their reason to exist; an edited route completes by re-sealing only the final point, and its score equals what re-walking would record.
 - decision: SOLVED counts points currently ≥85 (solution progress), SEALED counts flown points — the old SOLVED was a sealed count under a misleading name.
 - next: playtest whether red rings on unflown points at start read as a to-do list rather than failure.
+
+## flight.7 — correction gate: hard routes rerolled, correctability asserted
+- review: the generator could deal routes whose loss was practically unfixable (trim recovery ceilings 29.2–48.2) and one-step wins existed only for undamaged arrivals, so playing on did not reliably give a more-or-less correct result.
+- changed: `flight/model.js` — feature; route gate re-rolls up to 8 candidates keeping the best: correlated availability, content floors (4 trims, 3 dampers, 1 minigame past the first) and a slip sweep — pulse/damper d1–3 and trim d1 recover to 55, doubled trim gains 15 over arrival, witnessed upstream, 2-pass polish.
+- changed: `playground/test/flight.js` — validation; route-structural rewrite plus a 552-case correctability sweep (recovery floors; no one-move win of a 5-tolerance-damaged sector), fumbled-route survival ≥68 with revise pass ≥85, balance player unchanged.
+- changed: `playground/test/contract.js` — validation; per engine: a fit reaches the same answer from clean and lossy starts, and one control move cannot clear a corruption spread over two tools.
+- changed: `playground/test/browser.js` — regression; courier smoke finds the minigame and damper points structurally instead of pinning sector numbers.
+- changed: `plan-flight.md` — docs; gate, difficulty floor and test coverage.
+- changed: `experiments/flight-*.js` + logs — evidence; per-tool recovery tables, two-pass margins, one-step census (8/3057 wins, all zero-past-damage), gate convergence mean attempts 1.40 max 3, 0 misses/30 routes.
+- validation: `npm test` pass — 435 contract sessions/202 fits, flight 552 sweeps, balance 95.8, fumbled 71.0/revise 90.8, browser page_errors=0; create ~32 ms/route; 60-seed means games 2.40, trims 5.83, dampers 4.77.
+- next: trim d2 stays help-only (ceiling 29.2); deeper trim correction needs a new tool or tier, not looser tests.
