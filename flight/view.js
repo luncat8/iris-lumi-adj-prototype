@@ -15,6 +15,19 @@ function difference(value, baseline) {
 	const delta = value - baseline;
 	return Math.abs(delta) < .05 ? 'No change since arrival' : `${delta > 0 ? '+' : '−'}${Math.abs(delta).toFixed(1)} points since arrival`;
 }
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const SEGS = 16, BARS = 112, LEVELS = 24;
+const segPool = [], barPool = [];
+for (let i = 0; i < SEGS; i++) { const el = document.createElementNS(SVG_NS, 'line'); refs.actual.append(el); segPool.push(el); }
+for (let i = 0; i < BARS; i++) { const el = document.createElementNS(SVG_NS, 'line'); refs.deviation.append(el); barPool.push(el); }
+const COLORS = [];
+for (let i = 0; i < LEVELS; i++) COLORS.push(errorColor(i / (LEVELS - 1)));
+const xs = new Float64Array(64), yi = new Float64Array(64), ya = new Float64Array(64), ee = new Float64Array(64);
+function errorColor(t) {
+	const hue = t < .5 ? 168 - 120 * (t / .5) : 48 - 42 * ((t - .5) / .5);
+	return `hsl(${hue.toFixed(0)} 68% 60%)`;
+}
+function colorIndex(error) { return Math.round((LEVELS - 1) * error / (error + 1.5)); }
 function drawTrajectory(hasNext) {
 	const s = mission.session, start = s.points[mission.sector];
 	const middle = hasNext ? s.points[mission.sector + 1] : s.N;
@@ -22,15 +35,36 @@ function drawTrajectory(hasNext) {
 	let min = Infinity, max = -Infinity;
 	for (let n = start; n < end; n++) { min = Math.min(min, s.target[n], s.result[n]); max = Math.max(max, s.target[n], s.result[n]); }
 	const range = Math.max(max - min, .1);
-	let ideal = '', actual = '';
-	for (let n = start; n < end; n++) {
-		const isNext = n >= middle, first = isNext ? middle : start, last = isNext ? end : middle;
-		const x = (isNext ? 310 : 10) + 280 * (n - first) / Math.max(1, last - first - 1);
-		const command = n === first ? 'M' : 'L';
-		ideal += `${command}${x} ${130 - 110 * (s.target[n] - min) / range} `;
-		actual += `${command}${x} ${130 - 110 * (s.result[n] - min) / range} `;
+	const yOf = value => 130 - 110 * (value - min) / range;
+	let ideal = '', seg = 0, bar = 0;
+	for (let w = 0; w < 2; w++) {
+		const first = w ? middle : start, last = w ? end : middle, count = last - first;
+		if (count < 2) continue;
+		const x0 = w ? 310 : 10;
+		for (let i = 0; i < count; i++) {
+			xs[i] = x0 + 280 * i / (count - 1);
+			yi[i] = yOf(s.target[first + i]); ya[i] = yOf(s.result[first + i]);
+			ee[i] = Math.abs(s.result[first + i] - s.target[first + i]);
+			ideal += `${i ? 'L' : 'M'}${xs[i]} ${yi[i]} `;
+		}
+		for (let i = 0; i < count - 1 && seg < SEGS; i++) {
+			const el = segPool[seg++], mid = (ee[i] + ee[i + 1]) * .5;
+			el.setAttribute('x1', xs[i]); el.setAttribute('y1', ya[i]);
+			el.setAttribute('x2', xs[i + 1]); el.setAttribute('y2', ya[i + 1]);
+			el.setAttribute('stroke', COLORS[colorIndex(mid)]);
+		}
+		for (let x = x0; x <= x0 + 280 + .01 && bar < BARS; x += 7) {
+			const u = (x - x0) / 280 * (count - 1), i = Math.min(count - 2, Math.floor(u)), f = u - i;
+			const el = barPool[bar++];
+			el.setAttribute('x1', x); el.setAttribute('x2', x);
+			el.setAttribute('y1', yi[i] + (yi[i + 1] - yi[i]) * f);
+			el.setAttribute('y2', ya[i] + (ya[i + 1] - ya[i]) * f);
+			el.setAttribute('stroke', COLORS[colorIndex(ee[i] + (ee[i + 1] - ee[i]) * f)]);
+		}
 	}
-	refs.ideal.setAttribute('d', ideal); refs.actual.setAttribute('d', actual);
+	for (; seg < SEGS; seg++) segPool[seg].setAttribute('stroke', 'none');
+	for (; bar < BARS; bar++) barPool[bar].setAttribute('stroke', 'none');
+	refs.ideal.setAttribute('d', ideal);
 	refs['graph-next'].textContent = hasNext ? 'NEXT SECTOR' : 'DOCKING';
 }
 function render() {

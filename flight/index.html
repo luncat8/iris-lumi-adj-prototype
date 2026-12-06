@@ -15,9 +15,9 @@ edit for: mission layout, controls and navigation -->
 			<section class="panel telemetry" aria-label="Trajectory telemetry">
 				<div class="panel-head"><div><p class="kicker">LIVE TELEMETRY</p><h2 data-ref="sector"></h2></div><span class="live"><i></i> SIMULATION</span></div>
 				<div class="screen"><div class="screen-head"><span>APPROACH CORRIDOR / CROSS-TRACK</span><span>HIGH ↑</span></div>
-					<svg viewBox="0 0 600 180" role="img" aria-label="Current and next sector: dashed line is the safe trajectory and solid line is the predicted capsule trajectory. Closer lines are safer.">
-						<path class="grid" d="M10 35H590M10 80H590M10 125H590M300 15V145"/><path data-ref="ideal" class="ideal"/><path data-ref="actual" class="actual"/><text x="12" y="170">CURRENT SECTOR</text><text x="310" y="170" data-ref="graph-next">NEXT SECTOR</text>
-					</svg><div class="legend"><span><i class="ideal-key"></i> Safe trajectory</span><span><i class="actual-key"></i> Predicted trajectory</span></div></div>
+					<svg viewBox="0 0 600 180" role="img" aria-label="Current and next sector: dashed line is the safe trajectory and the solid line is the predicted capsule trajectory. Both are colored by error, from mint (on the safe path) through amber to red (far off). Closer lines are safer.">
+						<path class="grid" d="M10 35H590M10 80H590M10 125H590M300 15V145"/><g data-ref="deviation" class="deviation"></g><g data-ref="actual" class="actual"></g><path data-ref="ideal" class="ideal"/><text x="12" y="170">CURRENT SECTOR</text><text x="310" y="170" data-ref="graph-next">NEXT SECTOR</text>
+					</svg><div class="legend"><span><i class="ideal-key"></i> Safe trajectory</span><span><i class="actual-key"></i> Predicted trajectory</span><span><i class="error-key"></i> Error low → high</span></div></div>
 				<div class="readings"><div><p class="kicker">CURRENT / ALIGNMENT</p><strong data-ref="current"></strong><span data-ref="current-change"></span><p data-ref="diagnosis"></p></div><div><p class="kicker">NEXT / FORECAST</p><strong data-ref="next"></strong><span data-ref="next-change"></span><p data-ref="forecast-note"></p></div></div>
 				<p class="advice" data-ref="advice" role="status"></p>
 			</section>
