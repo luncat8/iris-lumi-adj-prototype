@@ -80,15 +80,25 @@ async function run() {
 		}
 		await engine.fit(s, 7, 'human'); fits++;
 		engine.evaluate(s); validate(s);
-		if (!subpoints) {
-			const native = api.makeLevel(71, 8, stage, 'curve');
-			const params = api.humanFit(native.gStar, 8, { a: true, b: stage >= 2, c: stage >= 3 });
-			close(s.result, native.base.map((v, n) => v + api.simulate(params, 8).g[n]));
-		}
 		for (const control of s.controls) Object.defineProperty(control, 'solution', { get() { throw new Error('Solver read stored witness'); } });
 		await engine.fit(s, 7, 'auto');
 	}
 	
+	// 1-b human realism: the 3rd control emulates an unguaranteed minigame, so it is
+	// solved to exact on most but not all enabled 3rd controls across seeds.
+	{
+		let thirdExact = 0, thirdTotal = 0;
+		for (let seed = 1; seed <= 16; seed++) {
+			const hs = create(seed, { points: 12, stage: 3, task: 'curve', subpoints: false });
+			await engine.fit(hs, 7, 'human'); engine.evaluate(hs); validate(hs);
+			for (const c of hs.controls) if (c.type === 2 && c.enabled) {
+				thirdTotal++;
+				if (Math.abs(c.value - c.solution) < 1e-9) thirdExact++;
+			}
+		}
+		assert.ok(thirdExact > 0, '1-b human must sometimes solve the 3rd control exactly (minigame win)');
+		assert.ok(thirdExact < thirdTotal, '1-b human must not solve the 3rd control to 100% (minigame miss)');
+	}
 	const mixed = create(3, { ...options, subpoints: true });
 	const nativeParams = api.zeroParams(options.points);
 	const keys = ['a', 'b', 'c'];

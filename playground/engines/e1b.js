@@ -41,7 +41,7 @@ function playground1bCreate(seed, options) {
 		N: native.N, base, target, result: new Float64Array(native.N),
 		influence: [new Float64Array(native.N), new Float64Array(native.N), new Float64Array(native.N)],
 		tolerance: CFG.TOL, controls, points, evidence: null,
-		native: { K: native.K, params: zeroParams(native.K), effect: new Float64Array(native.N),
+		native: { K: native.K, seed, params: zeroParams(native.K), effect: new Float64Array(native.N),
 			goal: Float64Array.from(witnessSim.g), buffer: new Float64Array(native.N) },
 	};
 	const proof1 = options.subpoints ? prove(s.native.goal, native.K, { a: true, b: false, c: false }, CFG.MIN_GAP) : native.proof1;
@@ -74,19 +74,106 @@ function playground1bEvaluate(s) {
 	for (let n = 0; n < s.N; n++) s.result[n] = s.base[n] + s.native.effect[n];
 }
 
+// Typical-player 1-b playthrough, owned by the adapter (the other engines each own
+// theirs). The 3rd control emulates a minigame: it is not guaranteed to resolve exactly,
+// so a seeded share of 3rd controls "miss" and settle just above tolerance, leaving a
+// bounded residual — the 3rd is then not solved to 100% across seeds (deferred TODO).
+const PLAYGROUND_HUMAN_BACK_BAR = 3 * CFG.TOL; // step back only on larger errors (less often)
+const PLAYGROUND_MINIGAME_MISS = 0.3;           // share of 3rd controls whose minigame is missed
+
+function playground1bSegMax(p, K, gStar, buf, n0, n1) {
+	core(p, K, n1, buf);
+	let mx = 0;
+	for (let n = n0; n < n1; n++) mx = Math.max(mx, Math.abs(buf[n] - gStar[n]));
+	return mx;
+}
+
+// Outward single-control search. When exact, satisfice (stop within tolerance); when a
+// 3rd minigame miss, skip exact solves and settle at the closest value above tolerance.
+function playground1bHumanPick(p, k, key, lo, hi, K, gStar, buf, n0, n1, exact) {
+	const cur = p[key][k], span = hi - lo;
+	let best = Infinity, bestV = cur;
+	let residMx = Infinity, residV = cur;
+	for (let d = 0; d <= span; d++) {
+		for (let sign = 1; sign >= -1; sign -= 2) {
+			if (d === 0 && sign < 0) continue;
+			const v = cur + sign * d;
+			if (v < lo || v > hi) continue;
+			p[key][k] = v;
+			core(p, K, n1, buf);
+			let sum = 0, mx = 0;
+			for (let n = n0; n < n1; n++) {
+				const err = Math.abs(buf[n] - gStar[n]);
+				if (err > mx) mx = err;
+				sum += err * err;
+			}
+			if (mx <= CFG.TOL) {
+				if (exact) { p[key][k] = v; return; }
+				continue;
+			}
+			const sc = sum + 1e-6 * d;
+			if (sc < best) { best = sc; bestV = v; }
+			if (mx < residMx) { residMx = mx; residV = v; }
+		}
+	}
+	p[key][k] = exact ? bestV : residV;
+}
+
+function playground1bHumanPass(p, k, K, gStar, buf, open, miss3, nEnd) {
+	const n0 = k * CFG.S, n1 = nEnd || (n0 + CFG.S);
+	if (open(k, 'a')) playground1bHumanPick(p, k, 'a', -CFG.A_MAX, CFG.A_MAX, K, gStar, buf, n0, n0 + 1, true);
+	if (playground1bSegMax(p, K, gStar, buf, n0, n1) <= CFG.TOL) return;
+	if (open(k, 'b')) playground1bHumanPick(p, k, 'b', -CFG.B_MAX, CFG.B_MAX, K, gStar, buf, n0 + 1, n1, true);
+	if (playground1bSegMax(p, K, gStar, buf, n0, n1) <= CFG.TOL) return;
+	if (open(k, 'c')) {
+		const prevC = p.c[k];
+		playground1bHumanPick(p, k, 'c', 0, CFG.C_MAX, K, gStar, buf, n0 + 1, n1, !miss3);
+		if (p.c[k] !== prevC && open(k, 'a')) playground1bHumanPick(p, k, 'a', -CFG.A_MAX, CFG.A_MAX, K, gStar, buf, n0, n0 + 1, true);
+	}
+}
+
+function playground1bHumanStep(p, k, K, gStar, buf, open, miss3) {
+	const n0 = k * CFG.S, n1 = n0 + CFG.S;
+	if (playground1bSegMax(p, K, gStar, buf, n0, n1) <= CFG.TOL) return;
+	playground1bHumanPass(p, k, K, gStar, buf, open, miss3);
+	if (playground1bSegMax(p, K, gStar, buf, n0, n1) <= CFG.TOL) return;
+	playground1bHumanPass(p, k, K, gStar, buf, open, miss3);
+	if (playground1bSegMax(p, K, gStar, buf, n0, n1) >= PLAYGROUND_HUMAN_BACK_BAR && k > 0) {
+		playground1bHumanPass(p, k - 1, K, gStar, buf, open, miss3, n1);
+		playground1bHumanPass(p, k, K, gStar, buf, open, miss3);
+	}
+}
+
+// Deterministic per-(seed, point) minigame outcome: ~PLAYGROUND_MINIGAME_MISS of the
+// 3rd controls miss. Same seed and fit order always yield the same misses.
+function playground1bMiss3(seed, k) {
+	let h = (seed ^ 0x9e3779b9) >>> 0;
+	h = Math.imul(h ^ k, 2654435761) >>> 0;
+	h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
+	h = (h ^ (h >>> 13)) >>> 0;
+	return (h % 1000) / 1000 < PLAYGROUND_MINIGAME_MISS;
+}
+
+async function playground1bHumanFit(s, mask, yieldControl, p, keys, use) {
+	const K = s.native.K, gStar = s.native.goal, buf = s.native.buffer;
+	const seed = s.native.seed >>> 0;
+	const idx = { a: 0, b: 1, c: 2 };
+	const open = (k, key) => use[key] && s.controls[k * 3 + idx[key]].enabled;
+	for (let k = 0; k < K; k++) {
+		const miss3 = use.c && s.controls[k * 3 + 2].enabled && playground1bMiss3(seed, k);
+		playground1bHumanStep(p, k, K, gStar, buf, open, miss3);
+		if (yieldControl) await yieldControl();
+	}
+	for (let k = 0; k < K; k++) for (let type = 0; type < 3; type++) s.controls[k * 3 + type].value = p[keys[type]][k];
+}
+
 async function playground1bFit(s, mask, strategy, yieldControl) {
 	if (s.designer) return playgroundDesignerFit(s, mask, strategy, yieldControl);
 	const use = { a: !!(mask & 1), b: !!(mask & 2), c: !!(mask & 4) };
 	const p = zeroParams(s.native.K);
 	const keys = ['a', 'b', 'c'];
 	if (strategy === 'human') {
-		const idx = { a: 0, b: 1, c: 2 };
-		const open = (k, key) => use[key] && s.controls[k * 3 + idx[key]].enabled;
-		for (let k = 0; k < s.native.K; k++) {
-			humanStep(p, k, s.native.K, s.native.goal, s.native.buffer, open);
-			if (yieldControl) await yieldControl();
-		}
-		for (let k = 0; k < s.native.K; k++) for (let type = 0; type < 3; type++) s.controls[k * 3 + type].value = p[keys[type]][k];
+		await playground1bHumanFit(s, mask, yieldControl, p, keys, use);
 		return;
 	}
 	const choices = ranges(use);

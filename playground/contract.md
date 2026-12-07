@@ -79,9 +79,12 @@ per-point `human` solves (`win = 1.00` or `exact0` near `1.0`) indicate either a
 over-strong solver or an under-tuned level generator. `auto` is the best-effort
 whole-curve optimizer (seeded construction plus global refinement sweeps).
 
-For 1-b, `human` runs `humanStep` per six-sample segment (1st at own sample, 2nd and 3rd
-on the segment tail, re-pinning 1st when 3rd shifts own sample); `auto` seeds with
-segment-wise exhaustive integer combinations followed by up to 16 coordinate sweeps.
+For 1-b, `human` runs an adapter-owned six-sample segment pass (1st at own sample, 2nd and
+3rd on the segment tail, re-pinning 1st when 3rd shifts own sample); the 3rd control emulates
+a minigame and is not guaranteed to resolve exactly — a seeded share of 3rd controls settle
+just above tolerance, leaving a bounded residual, so the 3rd is not solved to 100% across
+seeds. `auto` seeds with segment-wise exhaustive integer combinations followed by up to 16
+coordinate sweeps.
 For 1-a, `human` runs outward satisficing over `v1` (-4..4 step 0.5), `v2` (-3..3 step
 0.1) and `s` (0..0.6 step 0.1); `auto` constructs left to right and runs up to 16
 coordinate sweeps that re-derive the downstream `v1` suffix when testing `v2` or `s`.

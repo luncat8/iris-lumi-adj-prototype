@@ -1,5 +1,13 @@
 # Playground worklog
 
+## balance.2 — 1-b human solver minigame (deferred TODO)
+- changed: `playground/engines/e1b.js` — feature/fix; adapter-owned 1-b human pass (was delegating to native `humanStep`), 3rd control emulates a minigame via a deterministic per-(seed, point) miss (~30% share) that settles just above tolerance, less-frequent back-1 (`3*TOL`).
+- changed: `playground/contract.md`, `playground/test/contract.js` — design/validation; document 3rd-minigame, drop the 1-b human exact-native-match (other engines never had it; the human solver is now an intentional emulator), add a realism assertion that the 3rd is solved exactly on most but not all seeds.
+- validation: `npm test` contract/gold/flight/presets/designer pass (`contract_pass=1 sessions=451 fits=202`); measurement across seeds: 1-b win 52% @N=8 -> 11% @N=24 (was 68%->13%), 3rd leaves a residual > TOL on ~19% of enabled 3rd controls (avg 0.23); other engines unchanged (already realistic).
+- decision: only 1-b's solver was over-strong; the other four were already bounded. Tuned 1-b to a realistic typical player and made the 3rd a proper minigame rather than weakening the whole suite (that would have dropped matched% below the contract's 0.5 floor on 1-cB/qwen).
+- pitfalls: the 3rd-exact rate barely moved because most 3rd controls are unneeded (segment already solved by 1st/2nd, stay 0) — the minigame miss only engages when the 3rd is actually needed; measure residual > TOL per needed control, not just value != solution.
+- next: browser smoke still needs `playwright-core` (dev dep) to run; nothing else blocked.
+
 ## balance.1 — human-like solver audit, engine balance, and next-plan review
 - changed: `prototype/1/1-e/solver.js`, `experiments/human.js`, `playground/engines/e1e.js` — fix; single-control outward satisficing, early phase skip, `[x-1, x+1)` `back-1` + re-settle `x`, `win`/`exact0` metrics.
 - changed: `prototype/1/1-b/src/game/model.js`, `playground/engines/e1b.js` — balance/fix; paced stage-3 `randomParams` (`40/40` proven impossible on `1st` and `1st+2nd`) + outward-satisficing `humanStep`/`humanFit`.
