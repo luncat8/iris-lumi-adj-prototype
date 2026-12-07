@@ -1,15 +1,16 @@
 {
 	"name": "iris-lumi-adj-prototype",
 	"private": true,
-	"description": "Build-free curve playground; development-only validation tools",
+	"description": "Offline curve laboratory and independent gameplay prototype",
 	"license": "GPL-3.0-only",
 	"engines": {
 		"node": "^22.17.0 || ^24.0.0 || >=26.0.0"
 	},
 	"scripts": {
-		"test": "node playground/test/contract.js && node playground/test/gold.js && node playground/test/flight.js && node playground/test/presets.js && node playground/test/designer.js && node playground/test/browser.js",
+		"test": "node playground/test/contract.js && node playground/test/gold.js && node playground/test/flight.js && node playground/test/presets.js && node playground/test/designer.js && node example5/test.js && node playground/test/browser.js && node example5/browser-test.js",
 		"test:contract": "node playground/test/contract.js",
-		"test:browser": "node playground/test/browser.js"
+		"test:browser": "node playground/test/browser.js",
+		"test:example5": "node example5/test.js && node example5/browser-test.js"
 	},
 	"devDependencies": {
 		"@sparticuz/chromium": "158.0.0",

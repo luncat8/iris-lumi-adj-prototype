@@ -1,0 +1,138 @@
+<!doctype html>
+<!-- owns: standalone story shell and classic-script order; edit for: accessible game structure -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111820">
+<title>The Bellmaker’s Night</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page-shell" id="app">
+	<header class="masthead">
+		<a class="wordmark" href="./" aria-label="The Bellmaker’s Night home"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.5l1.8 7.1 7.2 2.4-7.2 2.5L12 21.5l-1.8-7-7.2-2.5 7.2-2.4z"></path></svg></span><span>THE BRASS HOUR</span></a>
+		<div class="masthead-note">A SMALL NIGHT-TIME ADVENTURE · EIGHT BELLS · ONE HYMN</div>
+		<button class="quiet-button" id="restart-night" type="button">Reset night</button>
+	</header>
+
+	<main>
+		<section class="intro" aria-labelledby="game-title">
+			<div class="intro-copy">
+				<p class="kicker">A TOWN THAT HAS FORGOTTEN ITS TIME</p>
+				<h1 id="game-title">The Bellmaker’s Night</h1>
+				<p class="intro-text">The eight towers have drifted apart. Tune each bell until the old midnight hymn can find its way across the rooftops again.</p>
+			</div>
+			<div class="archive-note">
+				<span class="archive-stamp" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3.5v12.1c0 1.8-1.4 2.8-3.2 2.8-1.5 0-2.7-.7-2.7-1.8s1.2-2 2.8-2c.8 0 1.5.2 2 .6V5.5l6-1.2v9.2c0 1.8-1.4 2.8-3.2 2.8-1.5 0-2.7-.7-2.7-1.8s1.2-2 2.8-2c.7 0 1.4.2 1.9.5V6.3z"></path></svg></span>
+				<div><strong>Listen for the shape of the song.</strong><span>The archive is a sound, not a set of numbers.</span></div>
+			</div>
+		</section>
+
+		<section class="route-card" aria-labelledby="route-title">
+			<div class="route-heading">
+				<div><p class="kicker">TONIGHT’S ROUTE</p><h2 id="route-title">Eight bells, one shared hour</h2></div>
+				<div class="sound-actions">
+					<button id="listen-archive" class="sound-button" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"></path></svg> Hear the archive</button>
+					<button id="listen-player" class="sound-button secondary" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8.2a3.2 3.2 0 1 1-2-3V4l7-1v7.2a3.2 3.2 0 1 1-2-3V2.6z"></path></svg> Hear your run</button>
+				</div>
+			</div>
+			<ol class="route" id="route" aria-label="Bell sequence"></ol>
+			<div class="route-foot"><span id="progress-count">0 of 8 bells sealed</span><span id="alignment-count" aria-live="polite">0 bells in time</span></div>
+		</section>
+
+		<section class="game-layout" id="game-screen" aria-label="Tune the current tower">
+			<article class="tower-card">
+				<div class="tower-heading">
+					<div><p class="kicker" id="step-label">BELL 1 / 8</p><h2 id="stop-name">North Gate</h2></div>
+				<span class="note-chip" id="note-chip">C4</span>
+				<p class="stop-line" id="stop-line">The arch answers the moon with a single clear note.</p>
+			</div>
+
+			<div class="instrument" aria-label="Timing dial comparing your bell with the archive">
+				<svg class="timing-dial" viewBox="0 0 200 200" role="img" aria-labelledby="dial-title dial-desc">
+					<title id="dial-title">Current bell timing</title>
+					<desc id="dial-desc">The brass mark is the archive timing. Your bell pointer moves away when the strike is early or late.</desc>
+					<circle class="dial-face" cx="100" cy="100" r="92"></circle>
+					<circle class="dial-ring" cx="100" cy="100" r="76"></circle>
+					<g class="dial-ticks" aria-hidden="true">
+						<line x1="100" y1="13" x2="100" y2="23"></line><line x1="143.5" y1="24.7" x2="138.5" y2="33.4"></line>
+						<line x1="175.3" y1="56.5" x2="166.6" y2="61.5"></line><line x1="187" y1="100" x2="177" y2="100"></line>
+						<line x1="175.3" y1="143.5" x2="166.6" y2="138.5"></line><line x1="143.5" y1="175.3" x2="138.5" y2="166.6"></line>
+						<line x1="100" y1="187" x2="100" y2="177"></line><line x1="56.5" y1="175.3" x2="61.5" y2="166.6"></line>
+						<line x1="24.7" y1="143.5" x2="33.4" y2="138.5"></line><line x1="13" y1="100" x2="23" y2="100"></line>
+						<line x1="24.7" y1="56.5" x2="33.4" y2="61.5"></line><line x1="56.5" y1="24.7" x2="61.5" y2="33.4"></line>
+					</g>
+					<line class="archive-mark" x1="100" y1="34" x2="100" y2="51"></line>
+					<g id="your-pointer" transform="rotate(0 100 100)"><line class="player-needle" x1="100" y1="100" x2="100" y2="39"></line><circle class="needle-tip" cx="100" cy="39" r="5"></circle></g>
+					<circle class="dial-hub" cx="100" cy="100" r="8"></circle>
+					<text class="dial-caption" x="100" y="128" text-anchor="middle">YOUR STRIKE</text>
+				</svg>
+				<div class="dial-readout" aria-live="polite"><span class="timing-state" id="timing-state">BEHIND</span><strong id="timing-value">+0.00 s</strong><span id="timing-explainer">The bell is holding back.</span></div>
+			</div>
+
+			<div class="clue-row"><span class="clue-icon" aria-hidden="true">✦</span><p id="bell-clue">The bell is holding back. A heavier striker brings this note forward.</p></div>
+
+			<section class="forecast" aria-labelledby="forecast-title">
+				<div class="forecast-heading"><div><p class="kicker">OUTGOING ECHO</p><h3 id="forecast-title">What the next bells hear</h3></div><span class="forecast-caption">live preview</span></div>
+				<div class="forecast-row">
+					<div class="forecast-stop" id="forecast-one"><span class="forecast-index">UP NEXT</span><strong id="forecast-one-name">Rain Court</strong><span class="forecast-result" id="forecast-one-result">Behind the archive</span></div>
+					<div class="forecast-stop" id="forecast-two"><span class="forecast-index">THEN</span><strong id="forecast-two-name">Glass Market</strong><span class="forecast-result" id="forecast-two-result">In time</span></div>
+				</div>
+			</section>
+		</article>
+
+		<aside class="workshop-card" aria-labelledby="workshop-title">
+			<div class="workshop-heading"><div><p class="kicker">THE CLOCKMAKER’S BENCH</p><h2 id="workshop-title">Tune this bell</h2></div><button id="reset-bell" class="text-button" type="button">Reset bell</button></div>
+
+			<section class="adjustment" aria-labelledby="striker-title">
+				<div class="adjustment-title"><span class="adjustment-number">01</span><div><h3 id="striker-title">Striker weight</h3><p>Moves this chime; a small echo follows.</p></div><span class="effect-tag">LOCAL</span></div>
+				<div class="choice-row" id="striker-choices" role="group" aria-label="Choose striker weight"></div>
+			</section>
+
+			<section class="adjustment" aria-labelledby="spring-title">
+				<div class="adjustment-title"><span class="adjustment-number">02</span><div><h3 id="spring-title">Mainspring</h3><p id="spring-hint">Opens at the Glass Market. Its pull begins at the next bell.</p></div><span class="effect-tag long">LONG REACH</span></div>
+				<div class="choice-row spring-choices" id="spring-choices" role="group" aria-label="Choose mainspring winding"></div>
+			</section>
+
+			<section class="adjustment escapement-adjustment" id="escapement-section" aria-labelledby="escapement-title" hidden>
+				<div class="adjustment-title"><span class="adjustment-number">03</span><div><h3 id="escapement-title">Set the escapement</h3><p>Catch the pendulum at the brass mark to calm the incoming wobble.</p></div><span class="effect-tag minigame-tag">TIMING GAME</span></div>
+				<button id="start-escapement" class="challenge-button" type="button">Open the escapement</button>
+				<div id="escapement-game" class="escapement-game" hidden>
+					<div class="pendulum-readout"><span id="escapement-progress">Three catches · 1 of 3</span><span class="target-label">BRASS MARK</span></div>
+					<div class="pendulum-track" aria-hidden="true"><span class="pendulum-target"></span><span id="pendulum-marker" class="pendulum-marker"></span></div>
+					<div class="escape-actions"><button id="catch-pendulum" class="catch-button" type="button">Catch the swing <kbd>Space</kbd></button><button id="cancel-escapement" class="cancel-button" type="button">Cancel</button></div>
+					<p class="minigame-result" id="escapement-result" aria-live="polite">Wait for the marker to cross the center line.</p>
+				</div>
+				<p class="calibration-status" id="calibration-status" hidden></p>
+			</section>
+
+			<div class="bench-note" id="bench-note" aria-live="polite">Try a striker weight, then ring the bell to hear the change.</div>
+		</aside>
+		</section>
+
+		<section class="finale-card" id="finale" hidden aria-labelledby="finale-title">
+			<div class="finale-glyph" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M14 5v16.2a4 4 0 1 1-2.5-3.7V8l13-2v14.2a4 4 0 1 1-2.5-3.7V4.7z"></path></svg></div>
+			<p class="kicker">THE LAST BELL HAS SOUNDED</p>
+			<h2 id="finale-title">The valley answers</h2>
+			<p class="finale-copy" id="finale-copy"></p>
+			<div class="finale-stats"><strong id="finale-count">0 / 8</strong><span id="finale-detail">bells in time</span></div>
+			<button id="finale-listen" class="sound-button" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"></path></svg> Hear tonight’s hymn</button>
+			<p class="finale-foot">You can reopen the last bell to make another pass, or reset the night to begin again.</p>
+		</section>
+
+		<div class="action-bar" id="action-bar">
+			<button id="back-bell" class="back-button" type="button">← Back one bell</button>
+			<p id="action-hint">Listen, tune, then let the bell ring.</p>
+			<button id="seal-next" class="seal-button" type="button">Seal bell &amp; continue <span aria-hidden="true">→</span></button>
+		</div>
+		<p class="live-message" id="live-message" role="status" aria-live="polite"></p>
+	</main>
+	<footer class="page-footer"><span>THE BRASS HOUR · A LOCAL, SELF-CONTAINED GAME</span><span>No chart to solve. Just a song to bring home.</span></footer>
+</div>
+<script src="model.js"></script>
+<script src="audio.js"></script>
+<script src="view.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
